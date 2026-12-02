@@ -5,19 +5,22 @@ import { PageHeader } from './components/dashboard/PageHeader';
 import { ImportReview } from './components/editor/ImportReview';
 import { LmivReview } from './components/editor/LmivReview';
 import { RecipeEditor } from './components/editor/RecipeEditor';
+import { RetryNotice } from './components/dashboard/RetryNotice';
 import { getRecipe, getRestaurantData, getTask } from './data/restaurantData';
 import ui from './components/dashboard/Dashboard.module.css';
 
 // Einzelner Eintrag einer Aufgabe, z. B. /business/aufgaben/basis-abwiegen/tomatensosse
 export async function TaskItemPage({ taskId, slug }: { taskId: string; slug: string }) {
-  const [task, recipe, { foods }] = await Promise.all([getTask(taskId), getRecipe(slug), getRestaurantData()]);
+  const [task, recipe, { foods, bases, statusError }] = await Promise.all([getTask(taskId), getRecipe(slug), getRestaurantData()]);
   if (!task || !recipe) notFound();
 
   const back = { href: `/business/aufgaben/${task.id}`, label: 'Zurück zur Übersicht' };
   const editorValues = {
     ingredients: recipe.ingredients,
+    bases: recipe.bases,
     category: recipe.category,
     cookedWeight: recipe.cookedWeight,
+    cookedUnit: recipe.cookedUnit,
     portionSize: recipe.portion?.size,
     portionUnit: recipe.portion?.unit,
     price: recipe.price,
@@ -66,6 +69,7 @@ export async function TaskItemPage({ taskId, slug }: { taskId: string; slug: str
           weighing
           foods={foods}
           save={{ mode: 'dish', key: recipe.slug, href: '/business/aufgaben/gerichte-einrichten' }}
+          basisOptions={bases.map(basis => ({ id: basis.slug.slice('basis-'.length), name: basis.name, unit: basis.cookedUnit }))}
           secondary={recipe.nutrition ? { href: `/business/aufgaben/lmiv-freigabe/${recipe.slug}`, label: 'LMIV-Check öffnen' } : undefined}
         />
       </div>
@@ -88,7 +92,7 @@ export async function TaskItemPage({ taskId, slug }: { taskId: string; slug: str
           </Link>
         )}
       />
-      <LmivReview recipe={recipe} />
+      {statusError ? <RetryNotice message={statusError} /> : <LmivReview recipe={recipe} />}
     </div>
   );
 }

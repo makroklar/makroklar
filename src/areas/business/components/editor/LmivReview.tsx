@@ -73,7 +73,7 @@ export function LmivReview({ recipe }: { recipe: Recipe }) {
           <h2 id="lmiv-title" className={ui.cardTitle}>Allergene & Zusatzstoffe</h2>
           <p className={ui.cardText}>Wähle alle Allergene und Zusatzstoffe aus, die das Gericht enthält.</p>
           {recipe.published && <p className={ui.notice}>Dieses Gericht ist veröffentlicht. Änderungen hier müssen erneut bestätigt werden.</p>}
-          <p className={ui.cardText}>Allergene werden noch nicht automatisch erkannt – bitte anhand der Zutaten prüfen.</p>
+          <p className={ui.cardText}>Allergene werden noch nicht automatisch erkannt – bitte anhand aller Zutaten prüfen, auch der Zutaten in den Basen.</p>
           <CheckboxGroup legend="Allergene" options={ALLERGENS} checked={allergens} onToggle={toggle(setAllergens)} />
           <CheckboxGroup legend="Zusatzstoffe" options={ADDITIVES} checked={additives} onToggle={toggle(setAdditives)} />
         </section>
@@ -84,7 +84,19 @@ export function LmivReview({ recipe }: { recipe: Recipe }) {
           <section className={`${ui.card} ${ui.cardBordered}`} aria-labelledby="general-title">
             <h2 id="general-title" className={ui.cardTitle}>Allgemeine Angaben</h2>
             <ul className={styles.facts}>
-              <li>Zutaten: {recipe.ingredients.map(entry => entry.name).join(', ')}</li>
+              {recipe.ingredients.length > 0 && <li>Zutaten: {recipe.ingredients.map(entry => entry.name).join(', ')}</li>}
+              {(recipe.bases ?? []).length > 0 && (
+                <li>Basen:
+                  {/* Zutaten der Basen gehören zur Allergenprüfung dazu */}
+                  <ul className={editor.basisList}>
+                    {recipe.bases!.map(entry => (
+                      <li key={entry.basisId}>
+                        {entry.name}{entry.ingredients.length > 0 && `: ${entry.ingredients.map(item => item.name).join(', ')}`}
+                      </li>
+                    ))}
+                  </ul>
+                </li>
+              )}
               <li>Kategorie: {recipe.category}</li>
               {recipe.prepMinutes !== undefined && <li>Ø Zubereitungszeit: {recipe.prepMinutes} Min.</li>}
               <li>{recipe.portion?.size ?? 1} {recipe.portion?.size === 1 || !recipe.portion ? 'Portion' : 'Portionen'}</li>

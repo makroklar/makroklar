@@ -3,13 +3,14 @@ import { notFound } from 'next/navigation';
 import { ArrowRight } from 'lucide-react';
 import { PageHeader } from './components/dashboard/PageHeader';
 import { TaskIcon } from './components/dashboard/TaskIcon';
-import { getRecipe, getTask } from './data/restaurantData';
+import { RetryNotice } from './components/dashboard/RetryNotice';
+import { getRecipe, getRestaurantData, getTask } from './data/restaurantData';
 import ui from './components/dashboard/Dashboard.module.css';
 import styles from './TaskOverviewPage.module.css';
 
 // Aufgabenübersicht (Figma „App / Aufgabe / …“): offene Einträge, Fortschritt, nächster Schritt
 export async function TaskOverviewPage({ taskId }: { taskId: string }) {
-  const task = await getTask(taskId);
+  const [task, { statusError }] = await Promise.all([getTask(taskId), getRestaurantData()]);
   if (!task) notFound();
 
   const entries = (await Promise.all(task.items.map(slug => getRecipe(slug))))
@@ -25,6 +26,9 @@ export async function TaskOverviewPage({ taskId }: { taskId: string }) {
         title={task.title}
         subtitle={task.subtitle}
       />
+
+      {/* LMIV-Freigabe braucht den Veröffentlichungsstatus; ohne ihn wären die Einträge falsch. */}
+      {task.id === 'lmiv-freigabe' && statusError && <RetryNotice message={statusError} />}
 
       <div className={styles.layout}>
         <section className={ui.card} aria-labelledby="open-title">

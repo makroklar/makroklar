@@ -3,12 +3,13 @@ import { ArrowRight, Bell, Plus, ScanLine } from 'lucide-react';
 import { PageHeader } from './components/dashboard/PageHeader';
 import { TaskIcon } from './components/dashboard/TaskIcon';
 import { OccupancyCard } from './components/dashboard/OccupancyCard';
+import { RetryNotice } from './components/dashboard/RetryNotice';
 import { getProgress, getRestaurantData, getTasks } from './data/restaurantData';
 import ui from './components/dashboard/Dashboard.module.css';
 import styles from './DashboardPage.module.css';
 
 export async function DashboardPage() {
-  const [{ restaurantName, importedCount, error }, tasks, progress] = await Promise.all([
+  const [{ restaurantName, importedCount, error, statusError }, tasks, progress] = await Promise.all([
     getRestaurantData(), getTasks(), getProgress(),
   ]);
   const progressPercent = progress.percent;
@@ -38,6 +39,7 @@ export async function DashboardPage() {
       />
 
       {error && <p className={styles.error} role="status">{error}</p>}
+      {statusError && <RetryNotice message={statusError} />}
 
       <div className={styles.stats}>
         <section className={`${ui.card} ${styles.progressCard}`} aria-labelledby="progress-title">

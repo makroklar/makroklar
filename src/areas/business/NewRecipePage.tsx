@@ -7,7 +7,7 @@ import ui from './components/dashboard/Dashboard.module.css';
 // „Neues Gericht erstellen“ / „Neue Basis hinzufügen“ – erreichbar über „Hinzufügen“
 export async function NewRecipePage({ kind }: { kind: RecipeKind }) {
   const dish = kind === 'dish';
-  const { foods } = await getRestaurantData();
+  const { foods, bases } = await getRestaurantData();
 
   return (
     <div className={ui.page}>
@@ -29,6 +29,7 @@ export async function NewRecipePage({ kind }: { kind: RecipeKind }) {
         weighing={false}
         foods={foods}
         save={dish ? { mode: 'newDish', href: '/business/rezepte' } : { mode: 'newBasis', href: '/business/rezepte' }}
+        basisOptions={dish ? bases.map(basis => ({ id: basis.slug.slice('basis-'.length), name: basis.name, unit: basis.cookedUnit })) : undefined}
       />
     </div>
   );

@@ -58,13 +58,15 @@ Migration `20261125000100_add_dish_dashboard_status.sql` (angewendet, SQL-Prüfu
 
 - `save_dish_allergens` + `set_dish_published` – `data/saveLmivAction.ts` (LMIV-Seite). Veröffentlichen
   geht nur mit bestätigten Allergenen und vollständigen Nährwerten; das prüft die Datenbank.
-- `reset_dish_confirmations` – `saveDish`/`saveBasis` rufen sie auf, wenn sich Zutaten oder Mengen
-  wirklich ändern (bei Basen für alle Gerichte, die die Basis verwenden). Die Allergen-Auswahl bleibt.
-  Änderungen über das Onboarding setzen nichts zurück.
+- Rezeptänderungen: `save_restaurant_onboarding_v2` (Migration `20261202000100`) vergleicht jedes Gericht
+  vor und nach dem Speichern (Zutaten, Mengen, Portionen, Basen samt deren Zutaten und Endmenge) und hebt
+  bei einer Änderung Freigabe und Veröffentlichung im selben Schritt auf – für Dashboard und Onboarding.
+  Die Allergen-Auswahl bleibt. Nicht erfasst: Änderungen nur an den Angaben eines Lebensmittels selbst.
+  `reset_dish_confirmations` gibt es weiterhin für Einzelfälle.
 - `set_dish_recipe_confirmed`, `save_dish_details` – vorhanden, im Frontend noch nicht verwendet.
 
-Die Speisekarte zeigt nur veröffentlichte Gerichte. Ist der Status nicht lesbar, zählt wie früher jedes
-Gericht mit vollständigen Nährwerten als live.
+Die Speisekarte zeigt nur veröffentlichte Gerichte. Ist der Status nicht lesbar, gilt nichts als veröffentlicht;
+Speisekarte, Dashboard und LMIV-Seiten zeigen einen Ladefehler mit „Erneut versuchen“ (`RetryNotice`).
 
 ## Was die Datenbank noch nicht kann
 
@@ -74,6 +76,5 @@ Die Oberfläche ist dafür vorbereitet, zeigt aber leere Zustände oder „Folgt
 |---|---|---|
 | Import mit automatisch verknüpften Produkten (z. B. PDF) | Aufgabe „Import prüfen“ (leer) | Den Import gibt es noch nicht. Merker `recipe_confirmed_at` und RPC `set_dish_recipe_confirmed` sind schon da; danach in `getTasks` die Regel für `import-pruefen` setzen |
 | Kochgewicht (Gerichte), Zubereitungszeit, Kategorie | Felder im Editor mit Hinweis „wird noch nicht gespeichert“ (bei Basen wird das Kochgewicht gespeichert) | Spalten gibt es schon: `save_dish_details` im Editor aufrufen und die Werte in `readDishStatus` mitlesen |
-| Basen mit Gerichten verknüpfen | Nur im Onboarding (Schritt „Gerichte vervollständigen“), noch nicht im Dashboard-Editor | `dishBases` in `saveDish` setzen, Auswahl im Editor |
 | Fotos | Editor und LMIV-Seite | Bucket `dish-photos` ist angelegt, es fehlen Zugriffsregeln (Storage-Policies) und das Hochladen |
 | QR-Scans, Auslastung, Team, Benachrichtigungen | Dashboard und Profil | jeweils eigene Tabellen |

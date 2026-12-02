@@ -5,9 +5,10 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ArrowRight, ChevronDown, Info } from 'lucide-react';
 import { IconWeightKg } from '@/shared/components/icons/IconWeightKg';
-import { BASIS_CATEGORIES, DISH_CATEGORIES, guessDishCategory, type Ingredient, type RecipeKind } from '../../data/dashboardModel';
+import { BASIS_CATEGORIES, DISH_CATEGORIES, guessDishCategory, type BasisUse, type Ingredient, type RecipeKind } from '../../data/dashboardModel';
 import type { RestaurantFood } from '../../data/restaurantData';
 import { saveBasis, saveDish } from '../../data/saveDashboardAction';
+import { BasisRows, type BasisOption } from './BasisRows';
 import { IngredientRows } from './IngredientRows';
 import { PhotoField } from './PhotoField';
 import ui from '../dashboard/Dashboard.module.css';
@@ -15,8 +16,12 @@ import styles from './Editor.module.css';
 
 export interface RecipeEditorValues {
   ingredients: Ingredient[];
+  /** Nur Gerichte: verwendete Basen */
+  bases?: BasisUse[];
   category: string;
   cookedWeight: number | null;
+  /** Einheit des gekochten Gewichts; Basen können in ml gemessen sein */
+  cookedUnit?: 'g' | 'ml';
   portionSize?: number;
   portionUnit?: string;
   price?: number;
@@ -48,6 +53,8 @@ interface RecipeEditorProps {
   save: EditorSave;
   /** Optionaler Zweit-Button, z. B. „LMIV-Check öffnen“ */
   secondary?: { href: string; label: string };
+  /** Nur Gerichte: Basen des Restaurants zum Hinzufügen */
+  basisOptions?: BasisOption[];
 }
 
 const number = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 2 });
@@ -59,10 +66,12 @@ function toNumber(value: string): number | undefined {
   return Number.isFinite(parsed) ? parsed : undefined;
 }
 
-export function RecipeEditor({ kind, initial, ingredientsTitle, ingredientsHint, weighing, foods, save, secondary }: RecipeEditorProps) {
+export function RecipeEditor({ kind, initial, ingredientsTitle, ingredientsHint, weighing, foods, save, secondary, basisOptions = [] }: RecipeEditorProps) {
   const router = useRouter();
   const [name, setName] = useState('');
   const [ingredients, setIngredients] = useState(initial.ingredients);
+  const [bases, setBases] = useState(initial.bases ?? []);
+  const [cookedUnit, setCookedUnit] = useState<'g' | 'ml'>(initial.cookedUnit ?? 'g');
   // Gerichte: Startwert aus der Warengruppe der Kasse ableiten
   const [category, setCategory] = useState(kind === 'dish' ? guessDishCategory(initial.category) : initial.category);
   const [cooked, setCooked] = useState(initial.cookedWeight?.toString() ?? '');
@@ -75,19 +84,24 @@ export function RecipeEditor({ kind, initial, ingredientsTitle, ingredientsHint,
   const real = save.mode !== 'preview';
   const isNew = save.mode === 'newDish' || save.mode === 'newBasis';
   const basisSave = save.mode === 'basis' || save.mode === 'newBasis';
-  const rawTotal = ingredients.reduce((sum, entry) => sum + (entry.quantity ?? 0), 0);
+  // Gramm und Milliliter werden getrennt summiert, nicht ineinander umgerechnet.
+  const quantities = [...ingredients, ...bases];
+  const totalOf = (unit: 'g' | 'ml') => quantities.reduce((sum, entry) => sum + (entry.unit === unit ? entry.quantity ?? 0 : 0), 0);
+  const rawTotal = totalOf(cookedUnit);
+  const otherUnit = cookedUnit === 'g' ? 'ml' : 'g';
+  const otherTotal = totalOf(otherUnit);
   const cookedValue = toNumber(cooked);
   const loss = rawTotal > 0 && cookedValue !== undefined ? ((rawTotal - cookedValue) / rawTotal) * 100 : 0;
   const priceValue = toNumber(price);
 
-  const quantitiesComplete = ingredients.every(entry => entry.quantity !== null && entry.quantity > 0);
+  const quantitiesComplete = quantities.every(entry => entry.quantity !== null && entry.quantity > 0);
   // Basen: gekochtes Endgewicht ist optional, muss aber größer als 0 sein, wenn es eingetragen ist
   const cookedValid = cooked.trim() === '' || (cookedValue !== undefined && cookedValue > 0 && cookedValue <= 1_000_000);
   const complete = basisSave
     ? quantitiesComplete && cookedValid && (save.mode !== 'newBasis' || (name.trim() !== '' && ingredients.length > 0))
     : real
       // Gespeichert werden Zutaten, Mengen (und bei neuen Gerichten Name und Preis)
-      ? quantitiesComplete && (save.mode !== 'newDish' || (name.trim() !== '' && ingredients.length > 0
+      ? quantitiesComplete && (save.mode !== 'newDish' || (name.trim() !== '' && quantities.length > 0
         && (price.trim() === '' || (priceValue !== undefined && priceValue >= 0))))
       : ingredients.length > 0 && quantitiesComplete && cookedValue !== undefined && cookedValue > 0;
   const hint = isNew
@@ -107,11 +121,12 @@ export function RecipeEditor({ kind, initial, ingredientsTitle, ingredientsHint,
       }));
       const newFoods = ingredients.flatMap(entry => entry.catalogFood ? [entry.catalogFood] : []);
       const cookedWeight = cookedValue === undefined ? null : String(cookedValue);
+      const basisLines = bases.map(entry => ({ basisId: entry.basisId, quantity: String(entry.quantity) }));
       const result = save.mode === 'basis' ? await saveBasis({ id: save.id, lines, newFoods, cookedWeight })
-        : save.mode === 'newBasis' ? await saveBasis({ newBasis: { name: name.trim() }, lines, newFoods, cookedWeight })
+        : save.mode === 'newBasis' ? await saveBasis({ newBasis: { name: name.trim(), unit: cookedUnit }, lines, newFoods, cookedWeight })
           : await saveDish(save.mode === 'dish'
-            ? { key: save.key, lines, newFoods }
-            : { newDish: { name: name.trim(), price: priceValue === undefined ? null : Math.round(priceValue * 100) / 100 }, lines, newFoods });
+            ? { key: save.key, lines, bases: basisLines, newFoods }
+            : { newDish: { name: name.trim(), price: priceValue === undefined ? null : Math.round(priceValue * 100) / 100 }, lines, bases: basisLines, newFoods });
       if (result.status === 'error') { setError(result.message); return; }
       router.push(save.href);
       router.refresh();
@@ -145,6 +160,7 @@ export function RecipeEditor({ kind, initial, ingredientsTitle, ingredientsHint,
             <h2 id="ingredients-title" className={ui.cardTitle}>{ingredientsTitle}</h2>
             {ingredientsHint && <p className={ui.cardText}>{ingredientsHint}</p>}
             <IngredientRows ingredients={ingredients} onChange={setIngredients} weighing={weighing} foods={foods} />
+            {kind === 'dish' && <BasisRows bases={bases} onChange={setBases} options={basisOptions} weighing={weighing} />}
           </section>
 
           {kind === 'dish' && (
@@ -218,7 +234,11 @@ export function RecipeEditor({ kind, initial, ingredientsTitle, ingredientsHint,
           <section className={`${ui.card} ${ui.cardBordered}`} aria-labelledby="cooked-title">
             <h2 id="cooked-title" className={ui.cardTitle}>Gewicht nach dem Kochen</h2>
             <p className={styles.smallLabel}>Gesamtes Rohgewicht:</p>
-            <p className={styles.rawTotal}>{number.format(rawTotal)} g</p>
+            <p className={styles.rawTotal}>
+              {rawTotal === 0 && otherTotal > 0
+                ? `${number.format(otherTotal)} ${otherUnit}`
+                : `${number.format(rawTotal)} ${cookedUnit}${otherTotal > 0 ? ` + ${number.format(otherTotal)} ${otherUnit}` : ''}`}
+            </p>
             <p className={styles.smallLabel}>Gekochtes Endgewicht</p>
             <div className={styles.cookedRow}>
               <label className={`${ui.field} ${weighing && !real ? ui.fieldHighlight : ''} ${styles.quantity}`}>
@@ -232,13 +252,22 @@ export function RecipeEditor({ kind, initial, ingredientsTitle, ingredientsHint,
                   aria-label="Gekochtes Endgewicht"
                   onChange={event => setCooked(event.target.value)}
                 />
-                <span className={ui.fieldUnit}>g</span>
+                {save.mode === 'newBasis' ? (
+                  // Nur bei neuen Basen wählbar: Gerichte verweisen später auf diese Einheit.
+                  <select className={styles.unit} value={cookedUnit} aria-label="Einheit der Endmenge"
+                    onChange={event => setCookedUnit(event.target.value as 'g' | 'ml')}>
+                    <option value="g">g</option>
+                    <option value="ml">ml</option>
+                  </select>
+                ) : (
+                  <span className={ui.fieldUnit}>{cookedUnit}</span>
+                )}
               </label>
               <button className={`${ui.iconButton} ${ui.iconButtonSmall} ${styles.scale}`} type="button" disabled title="Küchenwaage – folgt bald" aria-label="Mit der Waage wiegen (folgt bald)">
                 <IconWeightKg size={18} />
               </button>
             </div>
-            {kind === 'basis' && (
+            {kind === 'basis' && otherTotal === 0 && (
               <div className={styles.loss}>
                 <span>Berechneter Garverlust</span>
                 <strong>{number.format(Math.max(loss, 0))} %</strong>

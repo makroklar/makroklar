@@ -21,6 +21,17 @@ export interface Ingredient {
   catalogFood?: CatalogFood;
 }
 
+/** Basisrezept, das in einem Gericht verwendet wird (z. B. Teig oder Sauce) */
+export interface BasisUse {
+  basisId: string;
+  name: string;
+  /** Menge pro Portion, in der Einheit der Basis */
+  quantity: number | null;
+  unit: 'g' | 'ml';
+  /** Zutaten der Basis, für die Allergenprüfung */
+  ingredients: Ingredient[];
+}
+
 export interface Nutrition {
   energyKcal: number;
   fatG: number;
@@ -37,11 +48,15 @@ export interface Recipe {
   category: string;
   source: string;
   ingredients: Ingredient[];
+  /** Nur Gerichte: verwendete Basen */
+  bases?: BasisUse[];
   /** Zubereitung aus dem erkannten Dokument (Import prüfen) */
   preparation?: string;
   /** Nur Basen: wie viele Gerichte die Basis verwenden */
   usedInDishes?: number;
   cookedWeight: number | null;
+  /** Einheit des gekochten Gewichts bzw. der Endmenge (Basen können in ml gemessen sein) */
+  cookedUnit: 'g' | 'ml';
   /** Nur Gerichte */
   portion?: { size: number; unit: string };
   price?: number;

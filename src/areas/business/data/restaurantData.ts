@@ -6,7 +6,7 @@ import type { BasisOnboardingSnapshot, BasisRecipeDraft } from './basisOnboardin
 import type { ImportedMenuItem } from '../types/importedMenuItem';
 import {
   FALLBACK_RESTAURANT_NAME, TASK_TEMPLATES,
-  type Ingredient, type Nutrition, type Progress, type Recipe, type Task, type TaskId,
+  type BasisUse, type Ingredient, type Nutrition, type Progress, type Recipe, type Task, type TaskId,
 } from './dashboardModel';
 
 // Echte Restaurantdaten für das Dashboard. Quelle sind die importierten Kassenartikel (dishes +
@@ -21,8 +21,8 @@ export interface RestaurantFood {
 
 export interface RestaurantData {
   restaurantName: string;
-  /** false, wenn die Status-Felder (Allergene, veröffentlicht) nicht gelesen werden konnten */
-  statusAvailable: boolean;
+  /** Fehlertext, wenn der Freigabe-Status (Allergene, veröffentlicht) nicht geladen werden konnte */
+  statusError: string | null;
   dishes: Recipe[];
   /** Basisrezepte (Saucen, Teige …) aus dem Onboarding-Stand v2 */
   bases: Recipe[];
@@ -61,9 +61,9 @@ function nutritionFrom(summary: CompletionSummary | null, key: string): Nutritio
   };
 }
 
-function missingText(ingredients: Ingredient[], nutrition: Nutrition | undefined): string | null {
+function missingText(ingredients: Ingredient[], bases: BasisUse[], nutrition: Nutrition | undefined): string | null {
   if (nutrition) return null;
-  if (ingredients.length === 0) return 'Zutaten fehlen';
+  if (ingredients.length === 0 && bases.length === 0) return 'Zutaten fehlen';
   return 'Nährwerte unvollständig';
 }
 
@@ -101,6 +101,7 @@ function buildBasis(basis: BasisRecipeDraft, usedInDishes: number, foods: Map<st
     ingredients,
     usedInDishes,
     cookedWeight,
+    cookedUnit: basis.outputUnit,
     onMenu: false,
     missing: ingredients.length === 0 ? 'Zutaten fehlen' : cookedWeight === null ? 'Gekochtes Gewicht fehlt' : null,
   };
@@ -145,23 +146,33 @@ function buildDish(
 ): Recipe {
   const status = statuses?.get(key);
   const ingredients = toIngredients(snapshot?.recipes[key]?.ingredients ?? [], foods);
+  const v2 = snapshot && 'schemaVersion' in snapshot ? snapshot : null;
+  const bases: BasisUse[] = (v2?.dishBases[key] ?? []).flatMap(link => {
+    const basis = v2?.basisRecipes.find(entry => entry.id === link.basisId);
+    return basis ? [{
+      basisId: basis.id, name: basis.name, quantity: toNumber(link.quantity), unit: basis.outputUnit,
+      ingredients: toIngredients(basis.ingredients, foods),
+    }] : [];
+  });
   const nutrition = nutritionFrom(snapshot?.summary ?? null, key);
   return {
     slug: key,
     kind: 'dish',
     ...base,
     ingredients,
+    bases,
     cookedWeight: null,
+    cookedUnit: 'g',
     portion: { size: 1, unit: 'Portion' },
     nutrition,
-    // Ohne lesbaren Status (z. B. Datenbankfehler) zählt ein Gericht mit vollständigen Nährwerten als live.
-    onMenu: statuses ? status?.published === true : nutrition !== undefined,
+    // Ohne lesbaren Status gilt nichts als veröffentlicht; die Seiten zeigen dann einen Ladefehler.
+    onMenu: status?.published === true,
     dishId: status?.dishId,
     allergens: status?.allergens ?? [],
     additives: status?.additives ?? [],
     allergensConfirmed: status?.allergensConfirmed ?? false,
     published: status?.published ?? false,
-    missing: missingText(ingredients, nutrition),
+    missing: missingText(ingredients, bases, nutrition),
   };
 }
 
@@ -209,7 +220,8 @@ export const getRestaurantData = cache(async (): Promise<RestaurantData> => {
 
   return {
     restaurantName: snapshot?.restaurantName ?? await readRestaurantName() ?? FALLBACK_RESTAURANT_NAME,
-    statusAvailable: statuses !== null,
+    statusError: statuses === null
+      ? 'Der Veröffentlichungsstatus deiner Gerichte konnte nicht geladen werden.' : null,
     dishes,
     bases,
     foods: foodList
@@ -231,7 +243,7 @@ export async function getRecipe(slug: string): Promise<Recipe | undefined> {
  * und setzen `available` auf true.
  */
 export async function getTasks(): Promise<Task[]> {
-  const { dishes, bases } = await getRestaurantData();
+  const { dishes, bases, statusError } = await getRestaurantData();
   const task = (id: TaskId, items: Recipe[], total: number, done: number, available = true): Task =>
     ({ ...TASK_TEMPLATES[id], items: items.map(recipe => recipe.slug), open: items.length, total, done, available });
 
@@ -245,8 +257,9 @@ export async function getTasks(): Promise<Task[]> {
     task('basis-abwiegen', unweighed, bases.length, bases.length - unweighed.length),
     task('gerichte-einrichten', incomplete, dishes.length, dishes.length - incomplete.length),
     // Erledigt = veröffentlicht. Offen = fertige Nährwerte, aber noch nicht veröffentlicht.
+    // Ohne lesbaren Status zählt die Aufgabe nicht mit, statt falsche Zahlen zu zeigen.
     task('lmiv-freigabe', ready.filter(dish => !dish.published), dishes.length,
-      dishes.filter(dish => dish.published).length),
+      dishes.filter(dish => dish.published).length, statusError === null),
   ];
 }
 
