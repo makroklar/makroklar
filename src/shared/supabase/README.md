@@ -910,6 +910,29 @@ ueber die oben beschriebene Business-Anbindung dauerhaft gespeichert.
 Referenzen: [Supabase-Funktionen und Zugriffsrechte](https://supabase.com/docs/guides/database/functions),
 [PostgreSQL-Aggregate](https://www.postgresql.org/docs/17/functions-aggregate.html).
 
+## Basisrezepte, Dashboard-Status und Fotos
+
+Diese Migrationen sind laut `migration list --remote` vom 2026-12-03 (CLI `3.1.0`)
+auf `makroklar-dev` angewendet; lokale und entfernte Migration History stimmen ueberein.
+
+| Migration | Inhalt | SQL-Pruefung |
+|---|---|---|
+| `20261124000100_create_dish_photos_bucket` | Privater Storage-Bucket `dish-photos`, 5 MB, nur JPEG/WebP/PNG. Noch keine Storage-Policies (siehe `TODO.md`). | – |
+| `20261124000200_create_basis_recipes` | Basisrezepte (Saucen, Teige …), deren Zutaten und die Verknuepfung mit Gerichten. | `checks/basis_recipes.sql` |
+| `20261124000300_add_basis_nutrition` | Naehrwerte von Gerichten inklusive verknuepfter Basen. | `checks/basis_nutrition.sql` |
+| `20261124000400_save_basis_onboarding` | `save_restaurant_onboarding_v2` und `read_restaurant_onboarding_v2` (Onboarding-Stand mit Basen). | `checks/basis_onboarding.sql` |
+| `20261125000100_add_dish_dashboard_status` | Status-Felder an `dishes` (Rezept geprueft, Allergene und Zusatzstoffe, LMIV-Bestaetigung, veroeffentlicht, Kategorie, Zubereitungszeit, gekochtes Gewicht) und `reset_dish_confirmations`. | `checks/dish_dashboard_status.sql` |
+| `20261202000100_reset_confirmations_on_recipe_change` | `save_restaurant_onboarding_v2` hebt LMIV-Freigabe und Veroeffentlichung in derselben Transaktion auf, wenn sich das Rezept eines Gerichts aendert (Zutaten, Mengen, Portionen, Basen samt deren Zutaten). Die bisherige Funktion liegt als `makroklar_private.save_restaurant_onboarding_v2_core` und ist nicht direkt aufrufbar. | `checks/dish_recipe_reset.sql` |
+
+Ab `20261202000100` setzt die App nach Rezeptaenderungen nichts mehr selbst zurueck,
+sondern verlaesst sich auf die Datenbank. Kommt ein weiteres Supabase-Projekt hinzu
+(z. B. Produktion), muessen diese Migrationen dort angewendet sein, bevor der Code
+darauf laeuft. Sonst bleiben Gerichte nach einer Rezeptaenderung freigegeben.
+
+Bekannte Luecke: Der Vergleich beruecksichtigt nur, welche Lebensmittel verwendet werden,
+nicht deren Angaben. Aendert sich ein eigenes Lebensmittel (z. B. neue Zutat auf dem
+Etikett), bleiben Gerichte damit freigegeben.
+
 ## Verifikation und weitere Migrationen
 
 ### Angewendet: Abschluss der Restaurant-Einrichtung (2026-11-17)
