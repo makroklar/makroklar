@@ -48,6 +48,23 @@ Editor ──► data/saveDashboardAction.ts ──► finishOnboarding ──�
   gleich, Aufgaben anteilig (`done / total`). Aufgaben mit `available: false` zählen nicht mit – sobald
   ihre Daten in der Datenbank sind, `available` auf true setzen.
 
+## Gerichte löschen (vorbereitet)
+
+In `/business/rezepte` öffnet „Löschen“ eine Bestätigung mit dem Namen des Gerichts.
+`data/deleteDishAction.ts` bestimmt das Restaurant aus der Session und ruft
+`delete_restaurant_dish` mit der beim Öffnen geladenen Version auf. Die Bibliothek
+liest diese Version zusätzlich über das gecachte `readOnboarding`.
+Die RPC löscht das Gericht samt Zutaten-/Basis-Verknüpfungen und Importdetails,
+behält aber Lebensmittel und Basisrezepte. Sie aktualisiert die Onboarding-Zusammenfassung
+und Version in derselben Transaction. Veraltete Onboarding-Entwürfe können deshalb
+das gelöschte Gericht nicht erneut speichern; sie müssen neu geladen werden.
+
+Migration `20261207000100_delete_restaurant_dish.sql` ist lokal geprüft, noch nicht
+auf das gemeinsame Supabase-Projekt angewendet. Ohne sie meldet der Dialog, dass
+das Löschen noch nicht eingerichtet ist. Nach Anwendung mit einem entbehrlichen
+Testgericht prüfen: Abbrechen, Löschen, neu laden und Erhalt der Lebensmittel/Basen.
+Das Löschen von Basisrezepten ist ein eigener, noch offener Schritt.
+
 ## Status-Felder: LMIV-Freigabe und Veröffentlichen
 
 Migration `20261125000100_add_dish_dashboard_status.sql` (angewendet, SQL-Prüfung in

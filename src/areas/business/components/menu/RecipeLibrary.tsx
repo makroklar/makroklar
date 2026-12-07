@@ -1,9 +1,11 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import Link from 'next/link';
-import { Search } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import { Search, Trash2 } from 'lucide-react';
 import { editHref, type Recipe } from '../../data/dashboardModel';
+import { DeleteDishDialog } from './DeleteDishDialog';
 import ui from '../dashboard/Dashboard.module.css';
 import styles from './RecipeLibrary.module.css';
 
@@ -22,12 +24,18 @@ function kindLabel(recipe: Recipe) {
   return `${recipe.category} · ${recipe.onMenu ? 'auf der Karte' : 'Entwurf'}`;
 }
 
-export function RecipeLibrary({ recipes }: { recipes: Recipe[] }) {
+export function RecipeLibrary({ recipes, version }: { recipes: Recipe[]; version: number | null }) {
+  const router = useRouter();
+  const search = useRef<HTMLInputElement>(null);
+  const [deleting, setDeleting] = useState<{ recipe: Recipe; version: number } | null>(null);
+  const [deleted, setDeleted] = useState<string[]>([]);
+  const [notice, setNotice] = useState('');
   const [filter, setFilter] = useState<Filter>('all');
   const [query, setQuery] = useState('');
   const needle = query.trim().toLocaleLowerCase('de-DE');
   const active = filters.find(entry => entry.id === filter)!;
-  const visible = recipes.filter(recipe => active.test(recipe)
+  const remaining = recipes.filter(recipe => !deleted.includes(recipe.slug));
+  const visible = remaining.filter(recipe => active.test(recipe)
     && (needle === '' || recipe.name.toLocaleLowerCase('de-DE').includes(needle)));
 
   return (
@@ -35,16 +43,18 @@ export function RecipeLibrary({ recipes }: { recipes: Recipe[] }) {
       <label className={styles.search}>
         <Search aria-hidden="true" size={20} />
         <span className={ui.visuallyHidden}>Rezepte durchsuchen</span>
-        <input type="search" placeholder="Gericht oder Basis suchen …" value={query} onChange={event => setQuery(event.target.value)} />
+        <input ref={search} type="search" placeholder="Gericht oder Basis suchen …" value={query} onChange={event => setQuery(event.target.value)} />
       </label>
 
       <div className={ui.chips} role="group" aria-label="Rezepte filtern">
         {filters.map(entry => (
           <button key={entry.id} className={ui.chip} type="button" aria-pressed={filter === entry.id} onClick={() => setFilter(entry.id)}>
-            {entry.label} {recipes.filter(entry.test).length}
+            {entry.label} {remaining.filter(entry.test).length}
           </button>
         ))}
       </div>
+
+      <p className={notice ? styles.notice : ui.visuallyHidden} role="status">{notice}</p>
 
       {visible.length === 0 ? (
         <p className={styles.none}>Keine Rezepte gefunden.</p>
@@ -67,12 +77,32 @@ export function RecipeLibrary({ recipes }: { recipes: Recipe[] }) {
                   <dd>{recipe.source}</dd>
                 </div>
               </dl>
-              <Link className={`${ui.secondaryButton} ${ui.small}`} href={editHref(recipe)} aria-label={`${recipe.name} bearbeiten`}>
-                Bearbeiten
-              </Link>
+              <div className={styles.actions}>
+                <Link className={`${ui.secondaryButton} ${ui.small}`} href={editHref(recipe)} aria-label={`${recipe.name} bearbeiten`}>
+                  Bearbeiten
+                </Link>
+                {recipe.kind === 'dish' && (
+                  <button type="button" className={styles.deleteButton} aria-label={`${recipe.name} löschen`}
+                    disabled={!recipe.dishId || version === null}
+                    title={!recipe.dishId || version === null ? 'Löschen ist erst mit vollständig geladenen, gespeicherten Restaurantdaten möglich.' : undefined}
+                    onClick={() => { if (version !== null) setDeleting({ recipe, version }); }}>
+                    <Trash2 aria-hidden="true" size={16} /> Löschen
+                  </button>
+                )}
+              </div>
             </li>
           ))}
         </ul>
+      )}
+      {deleting?.recipe.dishId && (
+        <DeleteDishDialog dish={{ ...deleting.recipe, dishId: deleting.recipe.dishId }} version={deleting.version}
+          onClose={() => setDeleting(null)} onDeleted={() => {
+            setDeleted(current => [...current, deleting.recipe.slug]);
+            setNotice(`„${deleting.recipe.name}“ wurde gelöscht. Lebensmittel und Basisrezepte bleiben erhalten.`);
+            setDeleting(null);
+            search.current?.focus();
+            router.refresh();
+          }} />
       )}
     </>
   );

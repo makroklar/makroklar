@@ -21,6 +21,30 @@ weiterhin als lokaler Dry-run, ohne Datenbankverbindung.
 
 ## Vorbereitete Anwendungs-Clients
 
+### Gericht-Loeschung: lokal vorbereitet am 2026-12-07
+
+`migrations/20261207000100_delete_restaurant_dish.sql` ergaenzt die RPC
+`delete_restaurant_dish(restaurant_id, dish_id, base_version)`. Sie verlangt einen
+angemeldeten Restaurant-Eigentuemer und die aktuelle Onboarding-Version. Gericht,
+Rezept-Verknuepfungen und Importdetails werden geloescht; Lebensmittel, Basisrezepte
+und andere Gerichte bleiben erhalten. Zusammenfassung, Version und Retry-Token
+werden atomar aktualisiert. Alte v2-Speicheranfragen werden danach abgewiesen.
+
+Noch nicht auf das gemeinsame Supabase-Projekt angewendet. Vor der Anwendung
+Zielprojekt und ausstehende Migrationen pruefen (siehe „Allgemeines Vorgehen“).
+Danach `checks/dish_deletion.sql` ausfuehren und die generierten Datenbanktypen
+aktualisieren; die temporaere RPC-Ergaenzung in `database.types.ts` kann dann entfallen.
+
+Lokal bestanden: alle 16 SQL-Pruefdateien mit PostgreSQL 17, sieben Server-Action-Tests
+(`node --test src/areas/business/data/deleteDish.test.mjs`) und TypeScript.
+Der SQL-Check prueft fremde Restaurants, alte Versionen/Retry-Anfragen, atomaren
+Rollback bei einem Folgefehler, Importdetails sowie das letzte Gericht.
+`checks/local-postgres.mjs` verwendet ausschliesslich eine isolierte lokale Testdatenbank;
+seine minimale `storage.buckets`-Tabelle ermoeglicht die vorhandene Bucket-Migration,
+testet aber weder Storage-API noch Uploads. Kein Browser-End-to-End-Test durchgefuehrt.
+
+### Clients und Typen
+
 `@supabase/supabase-js` ist als Laufzeitabhaengigkeit auf `2.119.0` festgelegt,
 `@supabase/ssr` auf `0.12.7`. Die folgenden Dateien bereiten die spaetere Anbindung vor:
 
