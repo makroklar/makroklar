@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { Search, Trash2 } from 'lucide-react';
 import { editHref, type Recipe } from '../../data/dashboardModel';
 import { DeleteDishDialog } from './DeleteDishDialog';
+import { DeleteBasisDialog } from './DeleteBasisDialog';
 import ui from '../dashboard/Dashboard.module.css';
 import styles from './RecipeLibrary.module.css';
 
@@ -37,6 +38,16 @@ export function RecipeLibrary({ recipes, version }: { recipes: Recipe[]; version
   const remaining = recipes.filter(recipe => !deleted.includes(recipe.slug));
   const visible = remaining.filter(recipe => active.test(recipe)
     && (needle === '' || recipe.name.toLocaleLowerCase('de-DE').includes(needle)));
+
+  function onDeleted() {
+    if (!deleting) return;
+    setDeleted(current => [...current, deleting.recipe.slug]);
+    setNotice(`„${deleting.recipe.name}“ wurde gelöscht. ${deleting.recipe.kind === 'basis'
+      ? 'Lebensmittel, Gerichte und andere Basisrezepte bleiben erhalten.' : 'Lebensmittel und Basisrezepte bleiben erhalten.'}`);
+    setDeleting(null);
+    search.current?.focus();
+    router.refresh();
+  }
 
   return (
     <>
@@ -81,14 +92,12 @@ export function RecipeLibrary({ recipes, version }: { recipes: Recipe[]; version
                 <Link className={`${ui.secondaryButton} ${ui.small}`} href={editHref(recipe)} aria-label={`${recipe.name} bearbeiten`}>
                   Bearbeiten
                 </Link>
-                {recipe.kind === 'dish' && (
-                  <button type="button" className={styles.deleteButton} aria-label={`${recipe.name} löschen`}
-                    disabled={!recipe.dishId || version === null}
-                    title={!recipe.dishId || version === null ? 'Löschen ist erst mit vollständig geladenen, gespeicherten Restaurantdaten möglich.' : undefined}
-                    onClick={() => { if (version !== null) setDeleting({ recipe, version }); }}>
-                    <Trash2 aria-hidden="true" size={16} /> Löschen
-                  </button>
-                )}
+                <button type="button" className={styles.deleteButton} aria-label={`${recipe.name} löschen`}
+                  disabled={(recipe.kind === 'dish' && !recipe.dishId) || version === null}
+                  title={(recipe.kind === 'dish' && !recipe.dishId) || version === null ? 'Löschen ist erst mit vollständig geladenen, gespeicherten Restaurantdaten möglich.' : undefined}
+                  onClick={() => { if (version !== null) setDeleting({ recipe, version }); }}>
+                  <Trash2 aria-hidden="true" size={16} /> Löschen
+                </button>
               </div>
             </li>
           ))}
@@ -96,13 +105,14 @@ export function RecipeLibrary({ recipes, version }: { recipes: Recipe[]; version
       )}
       {deleting?.recipe.dishId && (
         <DeleteDishDialog dish={{ ...deleting.recipe, dishId: deleting.recipe.dishId }} version={deleting.version}
-          onClose={() => setDeleting(null)} onDeleted={() => {
-            setDeleted(current => [...current, deleting.recipe.slug]);
-            setNotice(`„${deleting.recipe.name}“ wurde gelöscht. Lebensmittel und Basisrezepte bleiben erhalten.`);
-            setDeleting(null);
-            search.current?.focus();
-            router.refresh();
-          }} />
+          onClose={() => setDeleting(null)} onDeleted={onDeleted} />
+      )}
+      {deleting?.recipe.kind === 'basis' && (
+        <DeleteBasisDialog basis={{ id: deleting.recipe.slug.slice('basis-'.length), name: deleting.recipe.name,
+          usedInDishes: deleting.recipe.usedInDishes ?? 0 }} version={deleting.version}
+          usedBy={remaining.filter(recipe => recipe.kind === 'dish'
+            && recipe.bases?.some(basis => `basis-${basis.basisId}` === deleting.recipe.slug)).map(recipe => recipe.name)}
+          onClose={() => setDeleting(null)} onDeleted={onDeleted} />
       )}
     </>
   );

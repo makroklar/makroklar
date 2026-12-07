@@ -46,6 +46,8 @@ export interface Recipe {
   name: string;
   kind: RecipeKind;
   category: string;
+  /** Persisted dish category; null means explicitly unset, distinct from a display fallback. */
+  savedCategory?: string | null;
   source: string;
   ingredients: Ingredient[];
   /** Nur Gerichte: verwendete Basen */

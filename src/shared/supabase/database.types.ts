@@ -18,11 +18,6 @@ export type DishNutritionRow = NutritionFields & (
 export type Database = Omit<GeneratedDatabase, 'public'> & {
   public: Omit<GeneratedDatabase['public'], 'Functions'> & {
     Functions: Omit<GeneratedDatabase['public']['Functions'], 'get_dish_nutrition'> & {
-      // Prepared RPC; regenerate database.generated.ts after the migration is applied.
-      delete_restaurant_dish: {
-        Args: { target_restaurant_id: string; target_dish_id: string; base_version: number };
-        Returns: number;
-      };
       get_dish_nutrition: Omit<GeneratedNutrition, 'Returns'> & {
         Returns: DishNutritionRow[];
       };

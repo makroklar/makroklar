@@ -9,6 +9,7 @@ import { catalogFoodSchema, manualFoodSchema } from './onboardingModel';
 import type { BasisOnboardingPayload } from './basisOnboardingModel';
 import { manualFoodNoticeVersion } from './manualFood';
 import { basisKey, manualKey } from './restaurantData';
+import { dishDetailsSchema, type DishDetails } from './dishDetails';
 
 // Änderungen aus dem Dashboard laufen über denselben geprüften Speicherweg wie das Onboarding
 // (save_restaurant_onboarding_v2): aktueller Stand laden, eine Stelle ändern, alles zurückschreiben.
@@ -23,6 +24,7 @@ const line = z.object({
 });
 
 const dishInput = z.object({
+  details: dishDetailsSchema,
   /** Vorhandenes Gericht; fehlt bei einem neuen Gericht */
   key: z.string().min(1).optional(),
   newDish: z.object({ name: z.string().trim().min(1).max(200), price: z.number().min(0).max(999999).nullable() }).optional(),
@@ -57,8 +59,9 @@ async function currentPayload(): Promise<{ payload: BasisOnboardingPayload; vers
   };
 }
 
-async function save(payload: BasisOnboardingPayload, version: number, key: string): Promise<DashboardSaveResult> {
-  const result = await finishOnboarding({ payload, version, requestId: randomUUID() });
+async function save(payload: BasisOnboardingPayload, version: number, key: string, details?: DishDetails): Promise<DashboardSaveResult> {
+  const result = await finishOnboarding({ payload, version, requestId: randomUUID(),
+    ...(details ? { dishDetails: { key, ...details } } : {}) });
   return result.status === 'saved' ? { status: 'saved', key } : result;
 }
 
@@ -104,7 +107,7 @@ export async function saveDish(input: unknown): Promise<DashboardSaveResult> {
   payload.recipes[key] = { servings: '1', ingredients: lines };
   payload.dishBases[key] = bases;
   // Ändert sich das Rezept, hebt die Datenbank im selben Schritt LMIV-Freigabe und Veröffentlichung auf.
-  return save(payload, version, key);
+  return save(payload, version, key, parsed.data.details);
 }
 
 const manualInput = manualFoodSchema.omit({ id: true, noticeVersion: true });
@@ -153,4 +156,44 @@ export async function saveBasis(input: unknown): Promise<DashboardSaveResult> {
     : [...payload.basisRecipes, basis];
   // Gerichte mit dieser Basis setzt die Datenbank bei einer Änderung im selben Schritt zurück.
   return save(payload, version, basisKey(basis.id));
+}
+
+export type DeleteBasisResult = { status: 'deleted' }
+  | { status: 'in-use'; dishes: string[] }
+  | { status: 'error'; message: string; reload: true };
+
+const deleteBasisInput = z.strictObject({ id: z.uuid(), version: z.number().int().positive() });
+
+/** Delete only an unused saved basis. Keep all supplies, dishes and other bases. */
+export async function deleteBasis(input: unknown): Promise<DeleteBasisResult> {
+  const unavailable = { status: 'error' as const, reload: true as const,
+    message: 'Das Löschen konnte nicht bestätigt werden. Bitte lade die Seite neu und prüfe die Basis erneut.' };
+  const parsed = deleteBasisInput.safeParse(input);
+  if (!parsed.success) return unavailable;
+  try {
+    const current = await currentPayload();
+    if ('error' in current) return { ...unavailable, message: current.error };
+    const { payload, version } = current;
+    // Never silently upgrade a confirmation from an older browser view to the newest version.
+    if (version !== parsed.data.version || !payload.basisRecipes.some(basis => basis.id === parsed.data.id)) {
+      return { ...unavailable, message: 'Die Daten wurden inzwischen geändert oder die Basis wurde bereits gelöscht. Bitte lade die Seite neu.' };
+    }
+    const usedBy = Object.entries(payload.dishBases)
+      .filter(([, lines]) => lines.some(line => line.basisId === parsed.data.id)).map(([key]) => key);
+    if (usedBy.length > 0) {
+      const menu = await readSavedMenu();
+      if (menu.error) return { ...unavailable, message: menu.error };
+      const names = new Map([
+        ...payload.customDishes.map(dish => [manualKey(dish.id), dish.name] as const),
+        ...menu.items.map(dish => [`lightspeed-k-series-${dish.sourceId}`, dish.name] as const),
+      ]);
+      return { status: 'in-use', dishes: usedBy.map(key => names.get(key) ?? 'Gespeichertes Gericht') };
+    }
+    payload.basisRecipes = payload.basisRecipes.filter(basis => basis.id !== parsed.data.id);
+    payload.deletedBasisIds = [parsed.data.id];
+    // Keep every food and dish link. The existing v2 RPC checks version and foreign keys
+    // atomically, including a new dish link created after the read above.
+    const result = await save(payload, version, basisKey(parsed.data.id));
+    return result.status === 'saved' ? { status: 'deleted' } : { ...unavailable, message: result.message };
+  } catch { return unavailable; }
 }

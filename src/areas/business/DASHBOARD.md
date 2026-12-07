@@ -48,7 +48,7 @@ Editor ──► data/saveDashboardAction.ts ──► finishOnboarding ──�
   gleich, Aufgaben anteilig (`done / total`). Aufgaben mit `available: false` zählen nicht mit – sobald
   ihre Daten in der Datenbank sind, `available` auf true setzen.
 
-## Gerichte löschen (vorbereitet)
+## Gerichte löschen
 
 In `/business/rezepte` öffnet „Löschen“ eine Bestätigung mit dem Namen des Gerichts.
 `data/deleteDishAction.ts` bestimmt das Restaurant aus der Session und ruft
@@ -59,11 +59,27 @@ behält aber Lebensmittel und Basisrezepte. Sie aktualisiert die Onboarding-Zusa
 und Version in derselben Transaction. Veraltete Onboarding-Entwürfe können deshalb
 das gelöschte Gericht nicht erneut speichern; sie müssen neu geladen werden.
 
-Migration `20261207000100_delete_restaurant_dish.sql` ist lokal geprüft, noch nicht
-auf das gemeinsame Supabase-Projekt angewendet. Ohne sie meldet der Dialog, dass
-das Löschen noch nicht eingerichtet ist. Nach Anwendung mit einem entbehrlichen
-Testgericht prüfen: Abbrechen, Löschen, neu laden und Erhalt der Lebensmittel/Basen.
-Das Löschen von Basisrezepten ist ein eigener, noch offener Schritt.
+Migration `20261207000100_delete_restaurant_dish.sql` wurde laut CLI-Protokoll des
+Entwicklers am 2026-12-07 auf `makroklar-dev` angewendet. Die SQL-Prüfungen liefen
+lokal. Zum erneuten manuellen Prüfen mit einem
+entbehrlichen Testgericht prüfen: Abbrechen, Löschen, neu laden und Erhalt der Lebensmittel/Basen.
+Der Entwickler hat Abbrechen und Löschen eines Testgerichts anschliessend im Browser bestätigt.
+
+## Unbenutzte Basisrezepte löschen
+
+Die Rezeptbibliothek bietet auch bei Basen „Löschen“ an. Verknüpfte Gerichte werden
+mit Namen angezeigt; solange eine Verknüpfung besteht, gibt es keine Löschbestätigung.
+`deleteBasis` in `data/saveDashboardAction.ts` prüft den aktuellen Stand erneut und
+vergleicht ihn mit der Version beim Öffnen des Dialogs. Eine unbenutzte Basis wird
+über `deletedBasisIds` im bestehenden v2-Speicherweg entfernt. Lebensmittel, andere
+Basen und sämtliche Gerichtsverknüpfungen bleiben im Payload erhalten. Die Datenbank
+prüft Version und Fremdschlüssel nochmals atomar. Keine neue Migration erforderlich.
+
+Manuell prüfen: benutzte Basis zeigt Gerichtsnamen und lässt sich nicht löschen;
+unbenutzte Testbasis lässt sich nach Bestätigung löschen und bleibt nach Neuladen weg;
+ihre Lebensmittel bleiben. Auch eine vor einer zwischenzeitlichen Änderung geöffnete
+Bestätigung muss ein Neuladen verlangen. Der Entwickler hat die Basis-Löschung im Browser
+als funktionierend bestätigt; ein gezielter Zwei-Sitzungen-Test ist nicht dokumentiert.
 
 ## Status-Felder: LMIV-Freigabe und Veröffentlichen
 
@@ -80,7 +96,24 @@ Migration `20261125000100_add_dish_dashboard_status.sql` (angewendet, SQL-Prüfu
   bei einer Änderung Freigabe und Veröffentlichung im selben Schritt auf – für Dashboard und Onboarding.
   Die Allergen-Auswahl bleibt. Nicht erfasst: Änderungen nur an den Angaben eines Lebensmittels selbst.
   `reset_dish_confirmations` gibt es weiterhin für Einzelfälle.
-- `set_dish_recipe_confirmed`, `save_dish_details` – vorhanden, im Frontend noch nicht verwendet.
+- `set_dish_recipe_confirmed` – vorhanden, im Frontend noch nicht verwendet.
+- Details im Gericht-Editor: `saveDish` übergibt Kategorie, Zubereitungszeit und Portionsgewicht
+  an `finishOnboarding`, das mit Details die neue RPC `save_dashboard_dish` verwendet.
+  Diese kombiniert v2-Rezeptspeicherung und `save_dish_details` in einer Transaction.
+  Geänderte Details heben Bestätigungen/Veröffentlichung ebenfalls auf; unveränderte nicht.
+
+Migration `20261207000200_save_dashboard_dish_details.sql` wurde laut CLI-Protokoll des Entwicklers
+am 2026-12-07 auf `makroklar-dev` angewendet; die generierten Typen enthalten `save_dashboard_dish`.
+Es gibt keinen Rückfall auf eine teilweise Speicherung. Onboarding und Basisrezepte nutzen weiterhin v2.
+Die Eingaben sind optional: leere Felder bzw. „Keine Kategorie“ speichern `NULL`.
+Zeit: 1–1440 ganze Minuten; Gewicht: > 0 bis 1.000.000 g pro Portion. Das Gewicht allein verändert
+die berechneten Nährwerte pro Portion nicht. `readDishStatus` liest die Werte für den Editor mit;
+die gespeicherte Kategorie hat Vorrang vor der Warengruppe und kann wieder geleert werden.
+
+Nach Anwendung manuell prüfen: neues/vorhandenes Gericht mit Details speichern und neu öffnen;
+Felder leeren; veröffentlichte Gerichte nach einer Detailänderung erneut freigeben.
+Lokale Prüfung: atomarer Rollback, Retry/Versionskonflikte, eigene/fremde Restaurants und Lesewerte.
+Der Browser-Test der Detail-Speicherung steht noch aus.
 
 Die Speisekarte zeigt nur veröffentlichte Gerichte. Ist der Status nicht lesbar, gilt nichts als veröffentlicht;
 Speisekarte, Dashboard und LMIV-Seiten zeigen einen Ladefehler mit „Erneut versuchen“ (`RetryNotice`).
@@ -92,6 +125,5 @@ Die Oberfläche ist dafür vorbereitet, zeigt aber leere Zustände oder „Folgt
 | Fehlt | Wo es sichtbar wird | Was zu tun ist |
 |---|---|---|
 | Import mit automatisch verknüpften Produkten (z. B. PDF) | Aufgabe „Import prüfen“ (leer) | Den Import gibt es noch nicht. Merker `recipe_confirmed_at` und RPC `set_dish_recipe_confirmed` sind schon da; danach in `getTasks` die Regel für `import-pruefen` setzen |
-| Kochgewicht (Gerichte), Zubereitungszeit, Kategorie | Felder im Editor mit Hinweis „wird noch nicht gespeichert“ (bei Basen wird das Kochgewicht gespeichert) | Spalten gibt es schon: `save_dish_details` im Editor aufrufen und die Werte in `readDishStatus` mitlesen |
 | Fotos | Editor und LMIV-Seite | Bucket `dish-photos` ist angelegt, es fehlen Zugriffsregeln (Storage-Policies) und das Hochladen |
 | QR-Scans, Auslastung, Team, Benachrichtigungen | Dashboard und Profil | jeweils eigene Tabellen |

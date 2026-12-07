@@ -19,6 +19,7 @@ export async function TaskItemPage({ taskId, slug }: { taskId: string; slug: str
     ingredients: recipe.ingredients,
     bases: recipe.bases,
     category: recipe.category,
+    savedCategory: recipe.savedCategory,
     cookedWeight: recipe.cookedWeight,
     cookedUnit: recipe.cookedUnit,
     portionSize: recipe.portion?.size,
@@ -58,6 +59,13 @@ export async function TaskItemPage({ taskId, slug }: { taskId: string; slug: str
   if (recipe.kind !== 'dish') notFound();
 
   if (task.id === 'gerichte-einrichten') {
+    // Missing detail/status data must not be presented as empty editable values.
+    if (statusError) return (
+      <div className={ui.page}>
+        <PageHeader back={back} title={`${recipe.name} einrichten`} />
+        <RetryNotice message={statusError} />
+      </div>
+    );
     return (
       <div className={ui.page}>
         <PageHeader back={back} title={`${recipe.name} einrichten`} subtitle="Zutaten und Mengen für eine Portion eintragen." />

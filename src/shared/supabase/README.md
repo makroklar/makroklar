@@ -21,7 +21,7 @@ weiterhin als lokaler Dry-run, ohne Datenbankverbindung.
 
 ## Vorbereitete Anwendungs-Clients
 
-### Gericht-Loeschung: lokal vorbereitet am 2026-12-07
+### Gericht-Loeschung: angewendet am 2026-12-07
 
 `migrations/20261207000100_delete_restaurant_dish.sql` ergaenzt die RPC
 `delete_restaurant_dish(restaurant_id, dish_id, base_version)`. Sie verlangt einen
@@ -30,10 +30,13 @@ Rezept-Verknuepfungen und Importdetails werden geloescht; Lebensmittel, Basisrez
 und andere Gerichte bleiben erhalten. Zusammenfassung, Version und Retry-Token
 werden atomar aktualisiert. Alte v2-Speicheranfragen werden danach abgewiesen.
 
-Noch nicht auf das gemeinsame Supabase-Projekt angewendet. Vor der Anwendung
-Zielprojekt und ausstehende Migrationen pruefen (siehe „Allgemeines Vorgehen“).
-Danach `checks/dish_deletion.sql` ausfuehren und die generierten Datenbanktypen
-aktualisieren; die temporaere RPC-Ergaenzung in `database.types.ts` kann dann entfallen.
+Laut bereitgestelltem CLI-Protokoll hat der Entwickler diese einzelne Migration
+am 2026-12-07 auf `makroklar-dev` (`osdbsbbcnftussvgumjh`) angewendet.
+Der Entwickler hat `database.generated.ts` anschliessend per CLI neu erzeugt.
+Die Signatur von `delete_restaurant_dish` wurde geprueft und die temporaere
+RPC-Ergaenzung aus `database.types.ts` entfernt.
+`checks/dish_deletion.sql` nur lokal bzw. auf einer entbehrlichen Testdatenbank
+ausfuehren: Der Check legt fuer den Rollback-Test einen Trigger an.
 
 Lokal bestanden: alle 16 SQL-Pruefdateien mit PostgreSQL 17, sieben Server-Action-Tests
 (`node --test src/areas/business/data/deleteDish.test.mjs`) und TypeScript.
@@ -42,6 +45,29 @@ Rollback bei einem Folgefehler, Importdetails sowie das letzte Gericht.
 `checks/local-postgres.mjs` verwendet ausschliesslich eine isolierte lokale Testdatenbank;
 seine minimale `storage.buckets`-Tabelle ermoeglicht die vorhandene Bucket-Migration,
 testet aber weder Storage-API noch Uploads. Kein Browser-End-to-End-Test durchgefuehrt.
+
+### Gerichtdetails: angewendet am 2026-12-07
+
+`migrations/20261207000200_save_dashboard_dish_details.sql` fuegt `save_dashboard_dish`
+hinzu. Die RPC nutzt die vorhandene v2-Rezeptspeicherung und `save_dish_details`
+innerhalb derselben Transaction. Sie speichert Kategorie, ganze Zubereitungsminuten
+(1–1440) und das Gewicht einer fertigen Portion (> 0 bis 1.000.000 g); `NULL` leert
+das jeweilige Feld. Bei geaenderten Details werden Freigaben und Veroeffentlichung
+atomar zurueckgesetzt, die Allergen-Auswahl bleibt bestehen.
+
+Die Detaildaten sind Teil des v2-Retry-Hashes. Exakte Wiederholungen schreiben
+nicht erneut; geaenderte Details mit derselben Request-ID werden abgewiesen.
+Fehler nach dem Rezept-Save rollen auch Zutaten, Zusammenfassung und Version zurueck.
+Alle Rechte- und Versionspruefungen des v2-Pfads bleiben erhalten.
+
+Laut bereitgestelltem CLI-Protokoll hat der Entwickler die Migration am 2026-12-07
+auf `makroklar-dev` (`osdbsbbcnftussvgumjh`) angewendet und die Typen neu generiert.
+Die Signatur von `save_dashboard_dish` wurde geprueft und die temporaere Ergaenzung
+in `database.types.ts` entfernt. Der Dashboard-Editor ruft mit Detaildaten nur die neue
+RPC auf; ohne Migration meldet er einen Fehler und speichert nicht teilweise.
+`checks/dashboard_dish_details.sql` prueft den
+neuen Pfad mit synthetischen Daten und abschliessendem Rollback lokal.
+17 lokale SQL-Pruefdateien und 44 Node-Tests bestanden. Kein Browser-End-to-End-Test.
 
 ### Clients und Typen
 
