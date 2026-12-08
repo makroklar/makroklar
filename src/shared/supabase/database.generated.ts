@@ -610,19 +610,31 @@ export type Database = {
       }
       restaurants: {
         Row: {
+          city: string | null
           created_at: string
           id: string
           name: string
+          postal_code: string | null
+          street: string | null
+          website: string | null
         }
         Insert: {
+          city?: string | null
           created_at?: string
           id?: string
           name: string
+          postal_code?: string | null
+          street?: string | null
+          website?: string | null
         }
         Update: {
+          city?: string | null
           created_at?: string
           id?: string
           name?: string
+          postal_code?: string | null
+          street?: string | null
+          website?: string | null
         }
         Relationships: []
       }
