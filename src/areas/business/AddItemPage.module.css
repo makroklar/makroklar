@@ -44,12 +44,6 @@ a.option:hover {
   color: var(--color-disabled-text);
 }
 
-.soon {
-  font-size: 12px;
-  font-style: normal;
-  font-weight: var(--font-weight-semibold);
-}
-
 @media (max-width: 767px) {
   .options {
     gap: var(--space-4);

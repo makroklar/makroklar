@@ -4,6 +4,7 @@ import { getMenuSession, readSavedMenu } from './savedMenu';
 import type { CompletionSummary, OnboardingSnapshot } from './onboardingModel';
 import type { BasisOnboardingSnapshot, BasisRecipeDraft } from './basisOnboardingModel';
 import type { ImportedMenuItem } from '../types/importedMenuItem';
+import type { RestaurantProfile } from './restaurantProfile';
 import {
   FALLBACK_RESTAURANT_NAME, TASK_TEMPLATES,
   type BasisUse, type Ingredient, type Nutrition, type Progress, type Recipe, type Task, type TaskId,
@@ -184,6 +185,20 @@ function importedDish(item: ImportedMenuItem, snapshot: Snapshot | null, foods: 
     price: item.selectedPriceIndex === null ? undefined : item.prices[item.selectedPriceIndex]?.amount,
     priceFromPos: true,
   }, snapshot, foods, statuses);
+}
+
+/** Anschrift und Website aus der Tabelle restaurants (Profilseite) */
+export async function readRestaurantProfile(): Promise<{ profile: RestaurantProfile | null; error: string | null }> {
+  try {
+    const session = await getMenuSession();
+    if (!session.restaurantId) return { profile: null, error: session.error };
+    const { data, error } = await session.supabase.from('restaurants')
+      .select('street,postal_code,city,website').eq('id', session.restaurantId).maybeSingle();
+    if (error || !data) return { profile: null, error: 'Deine Restaurantdaten konnten nicht geladen werden.' };
+    return { profile: { street: data.street, postalCode: data.postal_code, city: data.city, website: data.website }, error: null };
+  } catch {
+    return { profile: null, error: 'Deine Restaurantdaten konnten nicht geladen werden.' };
+  }
 }
 
 /** Name aus der Tabelle restaurants (falls das Onboarding noch nicht gespeichert wurde) */
