@@ -3,13 +3,14 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { BookOpen, LayoutGrid, Menu, Plus, ReceiptText, UserRound } from 'lucide-react';
+import { BookOpen, Carrot, LayoutGrid, Menu, Plus, ReceiptText, UserRound } from 'lucide-react';
 import styles from './NavRail.module.css';
 
 const items = [
   { href: '/business', label: 'Dashboard', icon: LayoutGrid, match: ['/business', '/business/aufgaben'], mobileOrder: 1 },
   { href: '/business/menu', label: 'Speisekarte', icon: ReceiptText, match: ['/business/menu'], mobileOrder: 2 },
   { href: '/business/rezepte', label: 'Rezeptbibliothek', icon: BookOpen, match: ['/business/rezepte'], mobileOrder: 4 },
+  { href: '/business/lebensmittel', label: 'Lebensmittel', icon: Carrot, match: ['/business/lebensmittel'], mobileOrder: 5 },
 ];
 const addMatch = ['/business/hinzufuegen', '/business/neu'];
 const profileMatch = ['/business/profil'];
@@ -73,7 +74,7 @@ export function NavRail() {
       <Link
         className={`${styles.item} ${styles.profile}`}
         href="/business/profil"
-        data-mobile-order={5}
+        data-mobile-order={6}
         aria-current={profileActive ? 'page' : undefined}
         aria-label={expanded ? undefined : 'Profil & Einstellungen'}
       >

@@ -179,6 +179,7 @@
   .rail [data-mobile-order='3'] { order: 3; }
   .rail [data-mobile-order='4'] { order: 4; }
   .rail [data-mobile-order='5'] { order: 5; }
+  .rail [data-mobile-order='6'] { order: 6; }
 
   .add {
     margin: 0;

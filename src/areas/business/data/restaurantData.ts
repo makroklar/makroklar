@@ -20,6 +20,7 @@ export interface RestaurantFood {
 }
 
 export interface RestaurantData {
+  version: number | null;
   restaurantName: string;
   /** Fehlertext, wenn der Freigabe-Status (Allergene, veröffentlicht) nicht geladen werden konnte */
   statusError: string | null;
@@ -110,6 +111,9 @@ function buildBasis(basis: BasisRecipeDraft, usedInDishes: number, foods: Map<st
 /** Freigabe-Status eines Gerichts aus der Tabelle dishes */
 interface DishStatus {
   dishId: string;
+  category: string | null;
+  prepMinutes: number | null;
+  cookedWeight: number | null;
   allergens: string[];
   additives: string[];
   allergensConfirmed: boolean;
@@ -122,13 +126,14 @@ async function readDishStatus(): Promise<Map<string, DishStatus> | null> {
     const session = await getMenuSession();
     if (!session.restaurantId) return null;
     const { data, error } = await session.supabase.from('dishes')
-      .select('id,source,source_id,client_id,allergens,additives,allergens_confirmed_at,published_at')
+      .select('id,source,source_id,client_id,allergens,additives,allergens_confirmed_at,published_at,category,prep_minutes,cooked_weight_g')
       .eq('restaurant_id', session.restaurantId);
     if (error) return null;
     return new Map(data.flatMap(row => {
       const key = row.source ? `${row.source}-${row.source_id}` : row.client_id ? manualKey(row.client_id) : null;
       return key ? [[key, {
         dishId: row.id, allergens: row.allergens, additives: row.additives,
+        category: row.category, prepMinutes: row.prep_minutes, cookedWeight: row.cooked_weight_g,
         allergensConfirmed: row.allergens_confirmed_at !== null, published: row.published_at !== null,
       }] as const] : [];
     }));
@@ -159,9 +164,12 @@ function buildDish(
     slug: key,
     kind: 'dish',
     ...base,
+    category: status?.category ?? base.category,
+    savedCategory: status?.category ?? null,
     ingredients,
     bases,
-    cookedWeight: null,
+    cookedWeight: status?.cookedWeight ?? null,
+    prepMinutes: status?.prepMinutes ?? undefined,
     cookedUnit: 'g',
     portion: { size: 1, unit: 'Portion' },
     nutrition,
@@ -220,6 +228,7 @@ export const getRestaurantData = cache(async (): Promise<RestaurantData> => {
 
   return {
     restaurantName: snapshot?.restaurantName ?? await readRestaurantName() ?? FALLBACK_RESTAURANT_NAME,
+    version: onboarding.error || menu.error ? null : snapshot?.version ?? 0,
     statusError: statuses === null
       ? 'Der Veröffentlichungsstatus deiner Gerichte konnte nicht geladen werden.' : null,
     dishes,

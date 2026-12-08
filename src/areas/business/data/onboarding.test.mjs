@@ -8,7 +8,7 @@ registerHooks({ resolve(specifier, context, next) {
   if (specifier === './offProducts') return moduleFor('export const getOffProduct = async () => globalThis.__offVerification;');
   if (specifier === './offCache') return moduleFor('export const publishOffCache = (...args) => globalThis.__publishOffCache(...args);');
   if (specifier === 'next/cache') return moduleFor('export const revalidatePath = () => {};');
-  if (['./onboardingModel','./foodSearchModel','./recipeDraft','./basisOnboardingModel'].includes(specifier)) return next(specifier + '.ts', context);
+  if (['./onboardingModel','./foodSearchModel','./recipeDraft','./basisOnboardingModel','./dishDetails','./dashboardModel'].includes(specifier)) return next(specifier + '.ts', context);
   return next(specifier, context);
 } });
 const { newDishSchema, recipeErrors } = await import('./recipeDraft.ts');
@@ -31,6 +31,34 @@ beforeEach(() => {
   publications = [];
   globalThis.__publishOffCache = async (...args) => { assert.ok(calls.length > 0); publications.push(args); };
   globalThis.__onboardingSession = { restaurantId: 'owned-restaurant', error: null, supabase: { rpc: async (...args) => { calls.push(args); return rpcResult; } } };
+});
+
+test('dashboard details and normalized recipe use exactly one atomic RPC', async () => {
+  const dishDetails = { key, category: 'Hauptspeise', prepMinutes: 15, cookedWeightG: 320.5 };
+  const value = { ...input(), dishDetails };
+  assert.equal((await finishOnboarding(value)).status, 'saved');
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0][0], 'save_dashboard_dish');
+  assert.deepEqual(calls[0][1].dish_details, dishDetails);
+  assert.equal(calls[0][1].payload.recipes[key].servings, '1');
+  assert.equal(calls[0][1].target_restaurant_id, 'owned-restaurant');
+});
+
+test('missing detail RPC never falls back to partially saving the recipe', async () => {
+  rpcResult = { data: null, error: { code: 'PGRST202' } };
+  const result = await finishOnboarding({ ...input(), dishDetails: { key, category: null, prepMinutes: null, cookedWeightG: null } });
+  assert.equal(result.status, 'error');
+  assert.deepEqual(calls.map(call => call[0]), ['save_dashboard_dish']);
+  assert.equal(publications.length, 0);
+});
+
+test('invalid details or an unrelated detail target fail before writes', async () => {
+  for (const patch of [{ category: 'Pizza' }, { prepMinutes: 1.5 }, { prepMinutes: 1441 },
+    { cookedWeightG: 0 }, { key: 'manual-foreign' }, { other: true }]) {
+    const result = await finishOnboarding({ ...input(), dishDetails: { key, category: null, prepMinutes: null, cookedWeightG: null, ...patch } });
+    assert.equal(result.status, 'error');
+  }
+  assert.equal(calls.length, 0);
 });
 
 test('new dish price supports comma decimals and genuine zero; missing price stays null', () => {

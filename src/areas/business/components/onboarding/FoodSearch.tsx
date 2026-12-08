@@ -6,17 +6,39 @@ import { hasCompleteCatalogNutrition } from '../../data/foodSearchModel';
 import { useBusinessDraft } from '../../state/BusinessDraftContext';
 import { createFoodSearch, type FoodSearchState } from '../../state/foodSearch';
 import styles from './FoodSearch.module.css';
+import type { CatalogFood } from '../../types/catalogFood';
 
 const number = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 2 });
 const format = (value: number | null) => value === null ? '–' : number.format(value);
 
-export function FoodSearch() {
+export function FoodSearch({ onAdd, addedIds }: {
+  onAdd?: (food: CatalogFood) => Promise<string | null>;
+  addedIds?: string[];
+} = {}) {
   const [query, setQuery] = useState('');
   const [{ searched, result, pending }, setSearchState] = useState<FoodSearchState>({ searched: '', result: null, pending: false });
   const [announcement, setAnnouncement] = useState('');
   const search = useRef<ReturnType<typeof createFoodSearch> | null>(null);
   const composing = useRef(false);
   const { catalogFoods, addCatalogFood } = useBusinessDraft();
+  const [adding, setAdding] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const saving = useRef(false);
+
+  async function add(food: CatalogFood) {
+    if (saving.current) return;
+    if (!onAdd) { addCatalogFood(food); setAnnouncement(`${food.name} wurde zur Liste hinzugefügt.`); return; }
+    saving.current = true;
+    setAdding(food.id);
+    setSaveError(null);
+    setAnnouncement('');
+    try {
+      const error = await onAdd(food);
+      if (error) setSaveError(error);
+      else setAnnouncement(`${food.name} wurde für dein Restaurant gespeichert.`);
+    } catch { setSaveError('Das Speichern konnte nicht bestätigt werden. Bitte lade die Seite neu.'); }
+    finally { saving.current = false; setAdding(null); }
+  }
 
   useEffect(() => {
     const current = createFoodSearch(searchFoods, setSearchState);
@@ -55,22 +77,23 @@ export function FoodSearch() {
         {pending ? 'Lebensmittel werden gesucht …' : announcement || (result?.status === 'success' ? `${result.foods.length} Treffer für „${searched}“.${result.hasMore ? ' Bitte grenze deine Suche weiter ein.' : ''}` : '')}
       </p>
       {result?.status === 'error' && <p role="alert" className={styles.error}>{result.message}</p>}
+      {saveError && <p role="alert" className={styles.error}>{saveError}</p>}
       {result?.status === 'success' && result.foods.length === 0 && (
         <p className={styles.help}>Kein Lebensmittel gefunden. Versuche einen genaueren Namen, den Produkt-Barcode oder füge es unten manuell hinzu.</p>
       )}
       {result?.status === 'success' && result.foods.length > 0 && (
         <ul className={styles.results} aria-label="Suchergebnisse">
           {result.foods.map(food => {
-            const added = catalogFoods.some(item => item.id === food.id);
+            const added = addedIds ? addedIds.includes(food.id) : catalogFoods.some(item => item.id === food.id);
             const complete = hasCompleteCatalogNutrition(food);
             return (
               <li className={styles.result} key={food.id}>
                 <div className={styles.resultHeader}>
                   <div><h2 className={styles.name}>{food.name}</h2><p className={styles.help}>{food.detail}</p></div>
-                  <button className={styles.button} type="button" disabled={added}
+                  <button className={styles.button} type="button" disabled={added || adding !== null}
                     aria-label={added ? `${food.name} bereits hinzugefügt` : `${food.name} hinzufügen`}
-                    onClick={() => { addCatalogFood(food); setAnnouncement(`${food.name} wurde zur Liste hinzugefügt.`); }}>
-                    {added ? 'Hinzugefügt' : 'Hinzufügen'}
+                    onClick={() => void add(food)}>
+                    {adding === food.id ? 'Wird gespeichert…' : added ? 'Hinzugefügt' : 'Hinzufügen'}
                   </button>
                 </div>
                 <p className={styles.help}>

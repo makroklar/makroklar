@@ -20,5 +20,6 @@ export async function registerAccount(
   });
   // Keep redirect outside the validation/error boundary: Next implements it by throwing.
   if (state.status === 'registered') redirect('/business/auth/callback');
+  if (state.status === 'confirmation') redirect('/business/login?registration=check-email');
   return state;
 }

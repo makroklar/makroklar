@@ -34,8 +34,9 @@ function CheckboxGroup({ legend, options, checked, onToggle }: {
 }
 
 // Figma „LMIV-Freigabe“: Allergene/Zusatzstoffe bestätigen, dann auf die Speisekarte
-export function LmivReview({ recipe }: { recipe: Recipe }) {
+export function LmivReview({ recipe, version }: { recipe: Recipe; version: number | null }) {
   const router = useRouter();
+  const [loadedVersion] = useState(version);
   const [allergens, setAllergens] = useState<string[]>(recipe.allergens ?? []);
   const [additives, setAdditives] = useState<string[]>(recipe.additives ?? []);
   const [confirmed, setConfirmed] = useState(recipe.allergensConfirmed ?? false);
@@ -57,7 +58,7 @@ export function LmivReview({ recipe }: { recipe: Recipe }) {
       setSaving(false);
     }
   }
-  const save = (publish: boolean) => run(() => saveLmiv({ key: recipe.slug, allergens, additives, publish }),
+  const save = (publish: boolean) => run(() => saveLmiv({ dishId: recipe.dishId, allergens, additives, publish, version: loadedVersion }),
     publish ? '/business/menu' : '/business/aufgaben/lmiv-freigabe');
 
   // Jede Änderung an der Auswahl muss erneut bestätigt werden.
@@ -121,6 +122,7 @@ export function LmivReview({ recipe }: { recipe: Recipe }) {
       </div>
 
       {error && <p className={ui.errorNotice} role="alert">{error}</p>}
+      {loadedVersion === null && <p className={ui.errorNotice} role="alert">Die Restaurantdaten konnten nicht vollständig geladen werden. Bitte lade die Seite neu.</p>}
 
       <div className={styles.footer}>
         <label className={styles.confirm}>
@@ -129,12 +131,12 @@ export function LmivReview({ recipe }: { recipe: Recipe }) {
         </label>
         <div className={editor.footer}>
           {recipe.published ? (
-            <button className={`${ui.secondaryButton} ${ui.small}`} type="button" disabled={saving}
-              onClick={() => void run(() => unpublishDish(recipe.slug), '/business/aufgaben/lmiv-freigabe')}>
+            <button className={`${ui.secondaryButton} ${ui.small}`} type="button" disabled={saving || loadedVersion === null}
+              onClick={() => void run(() => unpublishDish({ dishId: recipe.dishId, version: loadedVersion }), '/business/aufgaben/lmiv-freigabe')}>
               Von der Speisekarte nehmen
             </button>
           ) : (
-            <button className={`${ui.secondaryButton} ${ui.small}`} type="button" disabled={saving} onClick={() => void save(false)}
+            <button className={`${ui.secondaryButton} ${ui.small}`} type="button" disabled={saving || loadedVersion === null} onClick={() => void save(false)}
               title="Auswahl speichern, ohne zu veröffentlichen">
               Später prüfen
             </button>
@@ -142,7 +144,7 @@ export function LmivReview({ recipe }: { recipe: Recipe }) {
           <button
             className={`${ui.primaryButton} ${ui.large}`}
             type="button"
-            disabled={!confirmed || !nutrition || saving}
+            disabled={!confirmed || !nutrition || saving || loadedVersion === null}
             title={!nutrition ? 'Erst Zutaten und Mengen vervollständigen' : !confirmed ? 'Bitte die Angaben bestätigen' : undefined}
             onClick={() => void save(true)}
           >

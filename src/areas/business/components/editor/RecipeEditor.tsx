@@ -8,6 +8,7 @@ import { IconWeightKg } from '@/shared/components/icons/IconWeightKg';
 import { BASIS_CATEGORIES, DISH_CATEGORIES, guessDishCategory, type BasisUse, type Ingredient, type RecipeKind } from '../../data/dashboardModel';
 import type { RestaurantFood } from '../../data/restaurantData';
 import { saveBasis, saveDish } from '../../data/saveDashboardAction';
+import { parseDishDetailsFields } from '../../data/dishDetails';
 import { BasisRows, type BasisOption } from './BasisRows';
 import { IngredientRows } from './IngredientRows';
 import { PhotoField } from './PhotoField';
@@ -19,6 +20,7 @@ export interface RecipeEditorValues {
   /** Nur Gerichte: verwendete Basen */
   bases?: BasisUse[];
   category: string;
+  savedCategory?: string | null;
   cookedWeight: number | null;
   /** Einheit des gekochten Gewichts; Basen können in ml gemessen sein */
   cookedUnit?: 'g' | 'ml';
@@ -41,6 +43,7 @@ export type EditorSave =
   | { mode: 'preview'; href: string };
 
 interface RecipeEditorProps {
+  version: number | null;
   kind: RecipeKind;
   initial: RecipeEditorValues;
   /** Überschrift der Zutatenkarte */
@@ -66,14 +69,18 @@ function toNumber(value: string): number | undefined {
   return Number.isFinite(parsed) ? parsed : undefined;
 }
 
-export function RecipeEditor({ kind, initial, ingredientsTitle, ingredientsHint, weighing, foods, save, secondary, basisOptions = [] }: RecipeEditorProps) {
+export function RecipeEditor({ kind, initial, ingredientsTitle, ingredientsHint, weighing, foods, save, secondary, basisOptions = [], version }: RecipeEditorProps) {
+  // Keep the version paired with the local input state, even across a router refresh.
+  const [loadedVersion] = useState(version);
   const router = useRouter();
   const [name, setName] = useState('');
   const [ingredients, setIngredients] = useState(initial.ingredients);
   const [bases, setBases] = useState(initial.bases ?? []);
   const [cookedUnit, setCookedUnit] = useState<'g' | 'ml'>(initial.cookedUnit ?? 'g');
-  // Gerichte: Startwert aus der Warengruppe der Kasse ableiten
-  const [category, setCategory] = useState(kind === 'dish' ? guessDishCategory(initial.category) : initial.category);
+  // Do not guess over an explicitly cleared persisted category.
+  const [category, setCategory] = useState(kind === 'dish'
+    ? initial.savedCategory !== undefined ? initial.savedCategory ?? '' : guessDishCategory(initial.category)
+    : initial.category);
   const [cooked, setCooked] = useState(initial.cookedWeight?.toString() ?? '');
   const [portionSize, setPortionSize] = useState(initial.portionSize?.toString() ?? '1');
   const [price, setPrice] = useState(initial.price !== undefined ? euro.format(initial.price) : '');
@@ -91,6 +98,7 @@ export function RecipeEditor({ kind, initial, ingredientsTitle, ingredientsHint,
   const otherUnit = cookedUnit === 'g' ? 'ml' : 'g';
   const otherTotal = totalOf(otherUnit);
   const cookedValue = toNumber(cooked);
+  const details = parseDishDetailsFields(category, prep, cooked);
   const loss = rawTotal > 0 && cookedValue !== undefined ? ((rawTotal - cookedValue) / rawTotal) * 100 : 0;
   const priceValue = toNumber(price);
 
@@ -100,17 +108,18 @@ export function RecipeEditor({ kind, initial, ingredientsTitle, ingredientsHint,
   const complete = basisSave
     ? quantitiesComplete && cookedValid && (save.mode !== 'newBasis' || (name.trim() !== '' && ingredients.length > 0))
     : real
-      // Gespeichert werden Zutaten, Mengen (und bei neuen Gerichten Name und Preis)
-      ? quantitiesComplete && (save.mode !== 'newDish' || (name.trim() !== '' && quantities.length > 0
+      ? quantitiesComplete && details.success && (save.mode !== 'newDish' || (name.trim() !== '' && quantities.length > 0
         && (price.trim() === '' || (priceValue !== undefined && priceValue >= 0))))
       : ingredients.length > 0 && quantitiesComplete && cookedValue !== undefined && cookedValue > 0;
   const hint = isNew
     ? 'Bitte Namen, mindestens eine Zutat und alle Mengen eintragen'
     : basisSave ? 'Bitte alle Mengen und ein gekochtes Gewicht größer als 0 eintragen'
-      : real ? 'Bitte alle Mengen eintragen' : 'Bitte alle Mengen und das gekochte Endgewicht eintragen';
+      : real ? 'Bitte Mengen, Kategorie, Zubereitungszeit und Endgewicht prüfen' : 'Bitte alle Mengen und das gekochte Endgewicht eintragen';
 
   async function submit() {
+    if (saving || !complete) return;
     if (save.mode === 'preview') { router.push(save.href); return; }
+    if (loadedVersion === null) { setError('Die Daten konnten nicht vollständig geladen werden. Bitte lade die Seite neu.'); return; }
     setSaving(true);
     setError(null);
     try {
@@ -122,11 +131,11 @@ export function RecipeEditor({ kind, initial, ingredientsTitle, ingredientsHint,
       const newFoods = ingredients.flatMap(entry => entry.catalogFood ? [entry.catalogFood] : []);
       const cookedWeight = cookedValue === undefined ? null : String(cookedValue);
       const basisLines = bases.map(entry => ({ basisId: entry.basisId, quantity: String(entry.quantity) }));
-      const result = save.mode === 'basis' ? await saveBasis({ id: save.id, lines, newFoods, cookedWeight })
-        : save.mode === 'newBasis' ? await saveBasis({ newBasis: { name: name.trim(), unit: cookedUnit }, lines, newFoods, cookedWeight })
+      const result = save.mode === 'basis' ? await saveBasis({ version: loadedVersion, id: save.id, lines, newFoods, cookedWeight })
+        : save.mode === 'newBasis' ? await saveBasis({ version: loadedVersion, newBasis: { name: name.trim(), unit: cookedUnit }, lines, newFoods, cookedWeight })
           : await saveDish(save.mode === 'dish'
-            ? { key: save.key, lines, bases: basisLines, newFoods }
-            : { newDish: { name: name.trim(), price: priceValue === undefined ? null : Math.round(priceValue * 100) / 100 }, lines, bases: basisLines, newFoods });
+            ? { version: loadedVersion, key: save.key, lines, bases: basisLines, newFoods, details: details.data }
+            : { version: loadedVersion, newDish: { name: name.trim(), price: priceValue === undefined ? null : Math.round(priceValue * 100) / 100 }, lines, bases: basisLines, newFoods, details: details.data });
       if (result.status === 'error') { setError(result.message); return; }
       router.push(save.href);
       router.refresh();
@@ -202,14 +211,15 @@ export function RecipeEditor({ kind, initial, ingredientsTitle, ingredientsHint,
                 <label className={styles.labeled}>
                   <span>Zubereitungszeit</span>
                   <span className={ui.field}>
-                    <input inputMode="numeric" value={prep} onChange={event => setPrep(event.target.value)} />
+                    <input inputMode="numeric" value={prep} aria-describedby={real ? 'dish-details-note' : undefined} onChange={event => setPrep(event.target.value)} />
                     <span className={ui.fieldUnit}>Min.</span>
                   </span>
                 </label>
               </div>
               {real && (
-                <p className={styles.fieldsNote}>
-                  Mengen gelten für 1 Portion. Kategorie und Zubereitungszeit werden noch nicht gespeichert.
+                <p id="dish-details-note" className={styles.fieldsNote}>
+                  Mengen gelten für 1 Portion. Kategorie, Zubereitungszeit und Endgewicht sind optional.
+                  Zubereitungszeit: ganze Minuten von 1 bis 1440.
                 </p>
               )}
             </section>
@@ -223,7 +233,8 @@ export function RecipeEditor({ kind, initial, ingredientsTitle, ingredientsHint,
             <label className={styles.categoryLabel} htmlFor="recipe-category">Kategorie</label>
             <span className={`${ui.field} ${weighing && (kind === 'basis' || category === '') ? ui.fieldHighlight : ''} ${styles.select}`}>
               <select id="recipe-category" value={category} onChange={event => setCategory(event.target.value)}>
-                {category === '' && <option value="" disabled>Bitte wählen</option>}
+                {kind === 'dish' ? <option value="">Keine Kategorie</option>
+                  : category === '' && <option value="" disabled>Bitte wählen</option>}
                 {(kind === 'basis' ? BASIS_CATEGORIES : DISH_CATEGORIES).map(entry => <option key={entry} value={entry}>{entry}</option>)}
               </select>
               <ChevronDown aria-hidden="true" size={16} />
@@ -273,12 +284,14 @@ export function RecipeEditor({ kind, initial, ingredientsTitle, ingredientsHint,
                 <strong>{number.format(Math.max(loss, 0))} %</strong>
               </div>
             )}
-            {real && !basisSave && <p className={styles.fieldsNote}>Wird noch nicht gespeichert.</p>}
+            {real && !basisSave && <p className={styles.fieldsNote}>Gewicht einer fertigen Portion in g, größer als 0 (max. 1.000.000). Optional; die Nährwerte pro Portion werden aus den Zutaten berechnet.</p>}
             {basisSave && <p className={styles.fieldsNote}>Gesamtgewicht der fertigen Basis. Ohne dieses Gewicht bleiben die Nährwerte offen.</p>}
           </section>
         </div>
       </div>
 
+      {real && !basisSave && !details.success && <p className={ui.errorNotice} role="alert">Bitte prüfe die Kategorie, die Zubereitungszeit (1–1440 ganze Minuten) und das Endgewicht (größer als 0, maximal 1.000.000 g). Leere Felder sind erlaubt.</p>}
+      {real && loadedVersion === null && <p className={ui.errorNotice} role="alert">Die Daten konnten nicht vollständig geladen werden. Bitte lade die Seite neu, bevor du Änderungen vornimmst.</p>}
       {error && <p className={ui.errorNotice} role="alert">{error}</p>}
 
       <div className={styles.footer}>
@@ -288,7 +301,7 @@ export function RecipeEditor({ kind, initial, ingredientsTitle, ingredientsHint,
         <button
           className={`${ui.primaryButton} ${ui.large}`}
           type="button"
-          disabled={!complete || saving}
+          disabled={!complete || saving || (real && loadedVersion === null)}
           title={complete ? undefined : hint}
           onClick={() => void submit()}
         >
