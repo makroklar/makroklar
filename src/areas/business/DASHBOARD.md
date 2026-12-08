@@ -12,16 +12,36 @@ Alles unter `/business` nach dem Onboarding. Umgesetzt nach dem Figma-Prototyp
 | `/business/aufgaben/[task]/[item]` | `TaskItemPage.tsx` | Bearbeiten eines Eintrags (Editor je nach Aufgabe) |
 | `/business/menu` | `MenuPage.tsx` | Speisekarte: Gerichte mit vollständigen Nährwerten |
 | `/business/rezepte` | `RecipeLibraryPage.tsx` | Rezeptbibliothek mit Suche und Filtern |
+| `/business/lebensmittel` | `FoodsPage.tsx` | Gespeicherte Lebensmittel, lokale Namenssuche, Quelle und Nährwerte je 100 g/ml |
 | `/business/hinzufuegen` | `AddItemPage.tsx` | Auswahl: Gericht, Basis, Produkt |
 | `/business/neu/gericht` | `NewRecipePage.tsx` | Neues eigenes Gericht |
 | `/business/neu/basis` | `NewRecipePage.tsx` | Neue Basis (Zutaten und gekochtes Endgewicht) |
-| `/business/neu/produkt` | `NewProductPage.tsx` | Lebensmittel mit eigenen Nährwerten (gleiches Formular wie im Onboarding) |
+| `/business/neu/produkt` | `NewProductPage.tsx` | BLS-/OFF-Suche und aufklappbare manuelle Eingabe |
 | `/business/profil` | `ProfilePage.tsx` | Profil, Schnittstellen, Abmelden |
 
 Die Routen liegen in `src/app/business/(dashboard)/`. Das Layout dort prüft die Anmeldung
 und legt die seitliche Tab-Bar (`components/navigation/NavRail.tsx`, mobil unten) um alle Seiten.
 
 ## Daten: eine Quelle, ein Speicherweg
+
+Die Lebensmittelübersicht liest den authentifizierten `readOnboarding`-Snapshot,
+einschliesslich Katalog- und manueller Lebensmittel. Die Namenssuche filtert nur
+diese gespeicherte Liste im Browser und ruft keine externe API auf. Unbekannte
+Nährwerte bleiben „–“. Nach erfolgreicher Produktergänzung führt die Navigation
+zur Übersicht zurück. „Löschen“ prüft direkte Verwendungen in Gerichten und Basen
+über denselben `buildFoodUsageIndex` wie das Onboarding und zeigt deren Namen.
+`deleteFood` prüft die geladene Version erneut, entfernt nur die unbenutzte Auswahl
+aus dem v2-Payload und bestätigt den Erfolg erst nach einer frischen Datenbankabfrage.
+BLS-Katalog und gemeinsamer OFF-Cache werden nicht gelöscht. Keine neue Migration.
+Bearbeiten ist noch offen; der Browser-Test der Lebensmittel-Löschung steht noch aus.
+
+„Neues Produkt“ nutzt dieselbe `FoodSearch` wie das Onboarding. Im Dashboard speichert
+„Hinzufügen“ über `saveCatalogFood` und den geprüften `finishOnboarding`-Pfad direkt
+im Restaurant. Die Suche allein speichert nichts; OFF-Verifikation und Cache-Publikation
+bleiben im bestehenden Speicherweg. Bereits gespeicherte IDs werden nicht dupliziert
+oder mit Suchwerten überschrieben. Ohne `onAdd` arbeitet `FoodSearch` weiterhin nur
+mit dem Onboarding-Draft. Fehlende Nährwerte bleiben unbekannt. Die Browser-Prüfung
+der neuen Dashboard-Suche steht noch aus.
 
 ```
 Supabase ──► data/restaurantData.ts ──► Seiten (nur lesen)

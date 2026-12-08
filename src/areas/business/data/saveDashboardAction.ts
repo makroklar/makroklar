@@ -4,7 +4,9 @@ import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { finishOnboarding } from './finishOnboardingAction';
 import { readOnboarding } from './readOnboarding';
-import { readSavedMenu } from './savedMenu';
+import { getMenuSession, readSavedMenu } from './savedMenu';
+import { buildFoodUsageIndex } from '../state/foodUsage';
+import { basisOnboardingSnapshotSchema } from './basisOnboardingModel';
 import { catalogFoodSchema, manualFoodSchema } from './onboardingModel';
 import type { BasisOnboardingPayload } from './basisOnboardingModel';
 import { manualFoodNoticeVersion } from './manualFood';
@@ -112,6 +114,23 @@ export async function saveDish(input: unknown): Promise<DashboardSaveResult> {
 
 const manualInput = manualFoodSchema.omit({ id: true, noticeVersion: true });
 
+/** Dashboard search: persist only after explicit selection, through the verified save path. */
+export async function saveCatalogFood(input: unknown): Promise<DashboardSaveResult> {
+  const parsed = catalogFoodSchema.safeParse(input);
+  if (!parsed.success) return { status: 'error', message: 'Das Lebensmittel konnte nicht übernommen werden. Bitte suche es erneut.' };
+  try {
+    const current = await currentPayload();
+    if ('error' in current) return { status: 'error', message: current.error };
+    const { payload, version } = current;
+    // Keep an existing restaurant snapshot instead of replacing its values from a search result.
+    if (payload.catalogFoods.some(food => food.id === parsed.data.id)) return { status: 'saved', key: parsed.data.id };
+    payload.catalogFoods = [...payload.catalogFoods, parsed.data];
+    return await save(payload, version, parsed.data.id);
+  } catch {
+    return { status: 'error', message: 'Das Speichern konnte nicht bestätigt werden. Bitte lade die Seite neu.' };
+  }
+}
+
 /** „Neues Produkt“: Lebensmittel mit eigenen Nährwerten anlegen */
 export async function saveManualFood(input: unknown): Promise<DashboardSaveResult> {
   const parsed = manualInput.safeParse(input);
@@ -163,6 +182,39 @@ export type DeleteBasisResult = { status: 'deleted' }
   | { status: 'error'; message: string; reload: true };
 
 const deleteBasisInput = z.strictObject({ id: z.uuid(), version: z.number().int().positive() });
+
+export async function deleteFood(input: unknown): Promise<DeleteBasisResult> {
+  const failure = { status: 'error' as const, reload: true as const,
+    message: 'Das Löschen konnte nicht bestätigt werden. Bitte lade die Seite neu.' };
+  const parsed = z.strictObject({ id: z.string().min(1).max(500), version: z.number().int().positive() }).safeParse(input);
+  if (!parsed.success) return failure;
+  try {
+    const current = await currentPayload();
+    if ('error' in current) return { ...failure, message: current.error };
+    const { payload, version } = current;
+    const id = parsed.data.id;
+    if (version !== parsed.data.version || ![...payload.catalogFoods, ...payload.manualFoods].some(food => food.id === id)) {
+      return { ...failure, message: 'Die Daten wurden inzwischen geändert. Bitte lade die Seite neu.' };
+    }
+    const menu = await readSavedMenu();
+    if (menu.error) return { ...failure, message: menu.error };
+    const usages = buildFoodUsageIndex({ ...payload, importedItems: menu.items }).get(id) ?? [];
+    if (usages.length) return { status: 'in-use', dishes: usages.map(use => `${use.kind === 'basis' ? 'Basis' : 'Gericht'}: ${use.name}`) };
+    payload.catalogFoods = payload.catalogFoods.filter(food => food.id !== id);
+    payload.manualFoods = payload.manualFoods.filter(food => food.id !== id);
+    const result = await save(payload, version, id);
+    if (result.status === 'error') return { ...failure, message: result.message };
+    // The SQL cleanup retains referenced foods. Verify absence rather than claiming deletion
+    // if another writer introduced a reference without advancing the onboarding version.
+    const session = await getMenuSession();
+    if (!session.restaurantId || session.error) return failure;
+    const fresh = await session.supabase.rpc('read_restaurant_onboarding_v2', { target_restaurant_id: session.restaurantId });
+    if (fresh.error) return failure;
+    const checked = basisOnboardingSnapshotSchema.safeParse(fresh.data);
+    if (!checked.success || [...checked.data.catalogFoods, ...checked.data.manualFoods].some(food => food.id === id)) return failure;
+    return { status: 'deleted' };
+  } catch { return failure; }
+}
 
 /** Delete only an unused saved basis. Keep all supplies, dishes and other bases. */
 export async function deleteBasis(input: unknown): Promise<DeleteBasisResult> {
