@@ -156,8 +156,8 @@ function signupForm() {
 test('the real Server Action includes the callback URL while retaining restaurant metadata', async () => {
   globalThis.__registrationTestOrigin = 'https://example.com';
   const calls = mockClient();
-  const state = await registerAccount(initialRegistrationState, signupForm());
-  assert.equal(state.status, 'confirmation');
+  await assert.rejects(registerAccount(initialRegistrationState, signupForm()),
+    error => error.destination === '/business/login?registration=check-email');
   assert.deepEqual(calls, [['signUp', {
     email: 'synthetic@example.invalid', password: 'synthetic-password',
     options: { data: { restaurant_name: 'Restaurant am Markt' }, emailRedirectTo: 'https://example.com/business/auth/callback' },
