@@ -11,7 +11,7 @@ import ui from './components/dashboard/Dashboard.module.css';
 
 // Einzelner Eintrag einer Aufgabe, z. B. /business/aufgaben/basis-abwiegen/tomatensosse
 export async function TaskItemPage({ taskId, slug }: { taskId: string; slug: string }) {
-  const [task, recipe, { foods, bases, statusError }] = await Promise.all([getTask(taskId), getRecipe(slug), getRestaurantData()]);
+  const [task, recipe, { foods, bases, statusError, version }] = await Promise.all([getTask(taskId), getRecipe(slug), getRestaurantData()]);
   if (!task || !recipe) notFound();
 
   const back = { href: `/business/aufgaben/${task.id}`, label: 'Zurück zur Übersicht' };
@@ -44,6 +44,8 @@ export async function TaskItemPage({ taskId, slug }: { taskId: string; slug: str
       <div className={ui.page}>
         <PageHeader back={back} title={`Basis abwiegen: ${recipe.name}`} subtitle="Zutaten und gekochtes Ergebnis abwiegen." />
         <RecipeEditor
+          key={recipe.slug}
+          version={version}
           kind="basis"
           initial={editorValues}
           ingredientsTitle="Rezeptgrundlage"
@@ -70,6 +72,8 @@ export async function TaskItemPage({ taskId, slug }: { taskId: string; slug: str
       <div className={ui.page}>
         <PageHeader back={back} title={`${recipe.name} einrichten`} subtitle="Zutaten und Mengen für eine Portion eintragen." />
         <RecipeEditor
+          key={recipe.slug}
+          version={version}
           kind="dish"
           initial={editorValues}
           ingredientsTitle="Zutaten & Mengen"
@@ -100,7 +104,7 @@ export async function TaskItemPage({ taskId, slug }: { taskId: string; slug: str
           </Link>
         )}
       />
-      {statusError ? <RetryNotice message={statusError} /> : <LmivReview recipe={recipe} />}
+      {statusError ? <RetryNotice message={statusError} /> : <LmivReview key={recipe.slug} recipe={recipe} version={version} />}
     </div>
   );
 }

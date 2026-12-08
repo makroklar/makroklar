@@ -12,7 +12,7 @@ registerHooks({ resolve(specifier, context, next) {
   if (['./onboardingModel', './recipeDraft', './foodSearchModel', './dishDetails', './dashboardModel', './basisOnboardingModel', '../state/foodUsage'].includes(specifier)) return next(specifier + '.ts', context);
   return next(specifier, context);
 } });
-const { deleteBasis, saveDish, saveCatalogFood, deleteFood } = await import('./saveDashboardAction.ts');
+const { deleteBasis, saveDish, saveBasis, saveCatalogFood, deleteFood } = await import('./saveDashboardAction.ts');
 const { basisOnboardingPayloadSchema } = await import('./basisOnboardingModel.ts');
 const id = 'ba542400-0000-4000-8000-000000000200';
 const otherId = 'ba542400-0000-4000-8000-000000000201';
@@ -125,7 +125,7 @@ test('invalid catalog selection and failed persistence cannot report saved', asy
 
 test('dish edits and new dishes forward all details with the correct dish key', async () => {
   const details = { category: 'Salate', prepMinutes: 10, cookedWeightG: 300 };
-  const common = { lines: [], bases: [], newFoods: [], details };
+  const common = { version: 3, lines: [], bases: [], newFoods: [], details };
   assert.equal((await saveDish({ ...common, key })).status, 'saved');
   assert.deepEqual(calls[0].dishDetails, { key, ...details });
   const added = await saveDish({ ...common, newDish: { name: 'Testsalat', price: 8 } });
@@ -137,7 +137,37 @@ test('dish edits and new dishes forward all details with the correct dish key', 
 test('dish details are validated before the dashboard reads or writes', async () => {
   for (const details of [undefined, { category: 'Pizza', prepMinutes: 10, cookedWeightG: 300 },
     { category: null, prepMinutes: -1, cookedWeightG: null }]) {
-    assert.equal((await saveDish({ key, lines: [], bases: [], newFoods: [], details })).status, 'error');
+    assert.equal((await saveDish({ version: 3, key, lines: [], bases: [], newFoods: [], details })).status, 'error');
+  }
+  assert.equal(reads, 0);
+  assert.equal(calls.length, 0);
+});
+
+test('old editor versions cannot overwrite newer dishes or bases, including new recipe forms', async () => {
+  const before = structuredClone(snapshot);
+  const details = { category: null, prepMinutes: null, cookedWeightG: null };
+  for (const version of [2, 4]) {
+    for (const identity of [{ key }, { newDish: { name: 'New', price: null } }]) {
+      assert.equal((await saveDish({ ...identity, version, lines: [], bases: [], newFoods: [], details })).status, 'error');
+    }
+    for (const identity of [{ id }, { newBasis: { name: 'New', unit: 'g' } }]) {
+      assert.equal((await saveBasis({ ...identity, version, lines: [], newFoods: [], cookedWeight: null })).status, 'error');
+    }
+  }
+  assert.equal(calls.length, 0);
+  assert.deepEqual(snapshot, before);
+});
+
+test('basis save with the loaded version succeeds and forwards that version to the atomic save', async () => {
+  assert.equal((await saveBasis({ id, version: 3, lines: [], newFoods: [], cookedWeight: '500' })).status, 'saved');
+  assert.equal(calls[0].version, 3);
+});
+
+test('missing or invalid editor versions are rejected before reads and writes', async () => {
+  for (const version of [undefined, null, -1, 1.5, '3']) {
+    assert.equal((await saveDish({ key, version, lines: [], bases: [], newFoods: [],
+      details: { category: null, prepMinutes: null, cookedWeightG: null } })).status, 'error');
+    assert.equal((await saveBasis({ id, version, lines: [], newFoods: [], cookedWeight: null })).status, 'error');
   }
   assert.equal(reads, 0);
   assert.equal(calls.length, 0);

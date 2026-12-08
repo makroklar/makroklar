@@ -24,6 +24,15 @@ und legt die seitliche Tab-Bar (`components/navigation/NavRail.tsx`, mobil unten
 
 ## Daten: eine Quelle, ein Speicherweg
 
+Der Rezept-Editor behält die beim Laden gelesene Onboarding-Version zusammen mit
+seinen lokalen Eingaben. Ein Router-Refresh aktualisiert diesen Bearbeitungsstand
+nicht stillschweigend. `saveDish` und `saveBasis` vergleichen die gesendete Version
+vor jeder Änderung mit dem aktuellen Stand. Bei Abweichung bleiben die Eingaben
+sichtbar, der Save wird abgelehnt; nach Sichern der Eingaben ist ein Neuladen nötig.
+Die SQL-Versionsprüfung schützt zusätzlich die Zeit zwischen Lesen und Schreiben.
+Dies gilt auch für neue Gerichte/Basen und konservativ für Änderungen irgendwo im
+Restaurant. Freigabe-/Veröffentlichungsaktionen sind davon noch nicht abgedeckt.
+
 Die Lebensmittelübersicht liest den authentifizierten `readOnboarding`-Snapshot,
 einschliesslich Katalog- und manueller Lebensmittel. Die Namenssuche filtert nur
 diese gespeicherte Liste im Browser und ruft keine externe API auf. Unbekannte
@@ -109,8 +118,11 @@ Migration `20261125000100_add_dish_dashboard_status.sql` (angewendet, SQL-Prüfu
 `category`, `prep_minutes`, `cooked_weight_g` (Editor). Gelesen wird direkt aus `dishes`
 (`readDishStatus` in `restaurantData.ts`), geschrieben nur über RPCs:
 
-- `save_dish_allergens` + `set_dish_published` – `data/saveLmivAction.ts` (LMIV-Seite). Veröffentlichen
-  geht nur mit bestätigten Allergenen und vollständigen Nährwerten; das prüft die Datenbank.
+- `save_dish_lmiv` – `data/saveLmivAction.ts` (LMIV-Seite). Prüft die beim Öffnen geladene
+  Restaurantversion und speichert Auswahl, Bestätigung und Veröffentlichung in einer Transaktion.
+  Die Migration `20261208000100_save_dish_lmiv.sql` wurde auf makroklar-dev angewendet;
+  die Supabase-Typen wurden danach neu generiert.
+  Veröffentlichen geht nur mit bestätigten Allergenen und vollständigen Nährwerten.
 - Rezeptänderungen: `save_restaurant_onboarding_v2` (Migration `20261202000100`) vergleicht jedes Gericht
   vor und nach dem Speichern (Zutaten, Mengen, Portionen, Basen samt deren Zutaten und Endmenge) und hebt
   bei einer Änderung Freigabe und Veröffentlichung im selben Schritt auf – für Dashboard und Onboarding.

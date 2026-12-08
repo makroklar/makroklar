@@ -26,6 +26,7 @@ const line = z.object({
 });
 
 const dishInput = z.object({
+  version: z.number().int().nonnegative(),
   details: dishDetailsSchema,
   /** Vorhandenes Gericht; fehlt bei einem neuen Gericht */
   key: z.string().min(1).optional(),
@@ -84,6 +85,7 @@ export async function saveDish(input: unknown): Promise<DashboardSaveResult> {
   const current = await currentPayload();
   if ('error' in current) return { status: 'error', message: current.error };
   const { payload, version } = current;
+  if (version !== parsed.data.version) return { status: 'error', message: 'Die Restaurantdaten wurden inzwischen geändert. Deine Eingaben wurden nicht gespeichert. Sichere sie bei Bedarf und lade die Seite neu.' };
   const { key: existingKey, newDish, lines, bases: basisLines, newFoods } = parsed.data;
 
   let key = existingKey;
@@ -144,6 +146,7 @@ export async function saveManualFood(input: unknown): Promise<DashboardSaveResul
 }
 
 const basisInput = z.object({
+  version: z.number().int().nonnegative(),
   /** ID eines vorhandenen Basisrezepts; fehlt bei einer neuen Basis */
   id: z.uuid().optional(),
   newBasis: z.object({ name: z.string().trim().min(1).max(500), unit: z.enum(['g', 'ml']) }).optional(),
@@ -161,6 +164,7 @@ export async function saveBasis(input: unknown): Promise<DashboardSaveResult> {
   if ('error' in current) return { status: 'error', message: current.error };
   const { payload, version } = current;
   const { id: existingId, newBasis, lines, newFoods, cookedWeight } = parsed.data;
+  if (version !== parsed.data.version) return { status: 'error', message: 'Die Restaurantdaten wurden inzwischen geändert. Deine Eingaben wurden nicht gespeichert. Sichere sie bei Bedarf und lade die Seite neu.' };
 
   const existing = payload.basisRecipes.find(basis => basis.id === existingId);
   if (existingId && !existing) return { status: 'error', message: 'Diese Basis wurde nicht gefunden. Bitte lade die Seite neu.' };

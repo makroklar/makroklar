@@ -741,6 +741,17 @@ export type Database = {
         }
         Returns: undefined
       }
+      save_dish_lmiv: {
+        Args: {
+          additive_codes: string[]
+          allergen_codes: string[]
+          base_version: number
+          operation: string
+          target_dish_id: string
+          target_restaurant_id: string
+        }
+        Returns: number
+      }
       save_restaurant_onboarding: {
         Args: {
           base_version: number

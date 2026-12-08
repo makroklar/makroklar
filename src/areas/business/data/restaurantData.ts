@@ -20,6 +20,7 @@ export interface RestaurantFood {
 }
 
 export interface RestaurantData {
+  version: number | null;
   restaurantName: string;
   /** Fehlertext, wenn der Freigabe-Status (Allergene, veröffentlicht) nicht geladen werden konnte */
   statusError: string | null;
@@ -227,6 +228,7 @@ export const getRestaurantData = cache(async (): Promise<RestaurantData> => {
 
   return {
     restaurantName: snapshot?.restaurantName ?? await readRestaurantName() ?? FALLBACK_RESTAURANT_NAME,
+    version: onboarding.error || menu.error ? null : snapshot?.version ?? 0,
     statusError: statuses === null
       ? 'Der Veröffentlichungsstatus deiner Gerichte konnte nicht geladen werden.' : null,
     dishes,

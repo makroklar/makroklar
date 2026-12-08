@@ -1,6 +1,6 @@
 .finishAction { margin-top: var(--space-5); text-align: center; font-size: var(--font-size-sm); }
 .finishAction p { color: var(--color-text-muted); }
-.primaryButton { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-3); padding: 14px var(--space-5); border: 0; border-radius: 14px; background: var(--color-primary); color: var(--color-accent); font: inherit; font-weight: var(--font-weight-bold); cursor: pointer; }
+.primaryButton { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-3); padding: 14px var(--space-5); border: 0; border-radius: 14px; background: var(--color-primary); color: var(--color-accent); font: inherit; font-weight: var(--font-weight-bold); text-decoration: none; cursor: pointer; }
 .primaryButton:hover { background: var(--color-accent-light); color: var(--color-primary); }
 .dialog { box-sizing: border-box; width: min(49rem, calc(100vw - 2rem)); max-height: calc(100dvh - 2rem); padding: 0; border: 0; border-radius: var(--radius-onboarding-card); background: var(--color-surface); color: var(--color-text); box-shadow: var(--shadow-onboarding-card); font-family: inherit; }
 .dialog::backdrop { background: var(--color-background); }
@@ -20,7 +20,6 @@
 .welcome h2 { margin: 0; color: var(--color-primary); font-size: clamp(2rem, 4vw, 3rem); font-weight: var(--font-weight-bold); line-height: 1.21; overflow-wrap: anywhere; }
 .welcome p { margin: var(--space-4) 0 var(--space-6); font-size: 18px; line-height: 29px; }
 .welcomeActions { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: var(--space-4); }
-.dashboardLink { display: inline-flex; align-items: center; gap: var(--space-2); padding: var(--space-3) var(--space-1); color: var(--color-primary); text-decoration: none; font-size: 15px; font-weight: var(--font-weight-bold); }
 .failure { padding: var(--space-7) var(--space-5); }
 .textButton { border: 0; background: transparent; padding: 0; color: var(--color-primary); font: inherit; text-decoration: underline; cursor: pointer; }
 .dialog :focus-visible, .primaryButton:focus-visible { outline: 2px solid var(--color-primary); outline-offset: var(--space-1); }

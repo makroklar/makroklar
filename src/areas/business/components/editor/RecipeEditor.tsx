@@ -43,6 +43,7 @@ export type EditorSave =
   | { mode: 'preview'; href: string };
 
 interface RecipeEditorProps {
+  version: number | null;
   kind: RecipeKind;
   initial: RecipeEditorValues;
   /** Überschrift der Zutatenkarte */
@@ -68,7 +69,9 @@ function toNumber(value: string): number | undefined {
   return Number.isFinite(parsed) ? parsed : undefined;
 }
 
-export function RecipeEditor({ kind, initial, ingredientsTitle, ingredientsHint, weighing, foods, save, secondary, basisOptions = [] }: RecipeEditorProps) {
+export function RecipeEditor({ kind, initial, ingredientsTitle, ingredientsHint, weighing, foods, save, secondary, basisOptions = [], version }: RecipeEditorProps) {
+  // Keep the version paired with the local input state, even across a router refresh.
+  const [loadedVersion] = useState(version);
   const router = useRouter();
   const [name, setName] = useState('');
   const [ingredients, setIngredients] = useState(initial.ingredients);
@@ -116,6 +119,7 @@ export function RecipeEditor({ kind, initial, ingredientsTitle, ingredientsHint,
   async function submit() {
     if (saving || !complete) return;
     if (save.mode === 'preview') { router.push(save.href); return; }
+    if (loadedVersion === null) { setError('Die Daten konnten nicht vollständig geladen werden. Bitte lade die Seite neu.'); return; }
     setSaving(true);
     setError(null);
     try {
@@ -127,11 +131,11 @@ export function RecipeEditor({ kind, initial, ingredientsTitle, ingredientsHint,
       const newFoods = ingredients.flatMap(entry => entry.catalogFood ? [entry.catalogFood] : []);
       const cookedWeight = cookedValue === undefined ? null : String(cookedValue);
       const basisLines = bases.map(entry => ({ basisId: entry.basisId, quantity: String(entry.quantity) }));
-      const result = save.mode === 'basis' ? await saveBasis({ id: save.id, lines, newFoods, cookedWeight })
-        : save.mode === 'newBasis' ? await saveBasis({ newBasis: { name: name.trim(), unit: cookedUnit }, lines, newFoods, cookedWeight })
+      const result = save.mode === 'basis' ? await saveBasis({ version: loadedVersion, id: save.id, lines, newFoods, cookedWeight })
+        : save.mode === 'newBasis' ? await saveBasis({ version: loadedVersion, newBasis: { name: name.trim(), unit: cookedUnit }, lines, newFoods, cookedWeight })
           : await saveDish(save.mode === 'dish'
-            ? { key: save.key, lines, bases: basisLines, newFoods, details: details.data }
-            : { newDish: { name: name.trim(), price: priceValue === undefined ? null : Math.round(priceValue * 100) / 100 }, lines, bases: basisLines, newFoods, details: details.data });
+            ? { version: loadedVersion, key: save.key, lines, bases: basisLines, newFoods, details: details.data }
+            : { version: loadedVersion, newDish: { name: name.trim(), price: priceValue === undefined ? null : Math.round(priceValue * 100) / 100 }, lines, bases: basisLines, newFoods, details: details.data });
       if (result.status === 'error') { setError(result.message); return; }
       router.push(save.href);
       router.refresh();
@@ -287,6 +291,7 @@ export function RecipeEditor({ kind, initial, ingredientsTitle, ingredientsHint,
       </div>
 
       {real && !basisSave && !details.success && <p className={ui.errorNotice} role="alert">Bitte prüfe die Kategorie, die Zubereitungszeit (1–1440 ganze Minuten) und das Endgewicht (größer als 0, maximal 1.000.000 g). Leere Felder sind erlaubt.</p>}
+      {real && loadedVersion === null && <p className={ui.errorNotice} role="alert">Die Daten konnten nicht vollständig geladen werden. Bitte lade die Seite neu, bevor du Änderungen vornimmst.</p>}
       {error && <p className={ui.errorNotice} role="alert">{error}</p>}
 
       <div className={styles.footer}>
@@ -296,7 +301,7 @@ export function RecipeEditor({ kind, initial, ingredientsTitle, ingredientsHint,
         <button
           className={`${ui.primaryButton} ${ui.large}`}
           type="button"
-          disabled={!complete || saving}
+          disabled={!complete || saving || (real && loadedVersion === null)}
           title={complete ? undefined : hint}
           onClick={() => void submit()}
         >
