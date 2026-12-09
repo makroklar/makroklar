@@ -4,8 +4,8 @@ import styles from './MenuHeader.module.css';
 
 type MenuHeaderProps = {
   restaurantName: string;
-  /** z. B. „Normaler Betrieb“ */
-  occupancy: string;
+  /** z. B. „Normaler Betrieb“ – ohne Wert wird keine Auslastung angezeigt */
+  occupancy?: string;
   categories: string[];
   activeCategory: string;
   onSelectCategory: (category: string) => void;
@@ -22,7 +22,7 @@ export function MenuHeader({
   return (
     <header className={styles.header}>
       <h1 className={styles.name}>{restaurantName}</h1>
-      <OccupancyBadge status={occupancy} />
+      {occupancy && <OccupancyBadge status={occupancy} />}
       <p className={styles.notice}>
         Alle Angaben stammen vom Restaurant und sind Richtwerte zur Orientierung. Portionsgrößen und Zubereitungszeiten können
         variieren.
