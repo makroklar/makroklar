@@ -5,7 +5,7 @@ import { Plus, ScanLine, Search, X } from 'lucide-react';
 import type { Ingredient } from '../../data/dashboardModel';
 import type { RestaurantFood } from '../../data/restaurantData';
 import { searchFoods } from '../../data/searchFoodsAction';
-import { hasCompleteCatalogNutrition } from '../../data/foodSearchModel';
+import { foodNameQuery, hasCompleteCatalogNutrition, rankFoods } from '../../data/foodSearchModel';
 import type { CatalogFood } from '../../types/catalogFood';
 import ui from '../dashboard/Dashboard.module.css';
 import styles from './IngredientPicker.module.css';
@@ -29,6 +29,8 @@ type SearchState =
   | { status: 'done'; foods: CatalogFood[]; hasMore: boolean }
   | { status: 'error'; message: string };
 
+const PAGE = 20;
+
 function unitFor(basis: RestaurantFood['basis']): Ingredient['unit'] {
   return basis === '100ml' ? 'ml' : 'g';
 }
@@ -49,12 +51,14 @@ export function IngredientPicker({ open, title, foods, exclude, onPick, onClose 
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [query, setQuery] = useState('');
   const [search, setSearch] = useState<SearchState>({ status: 'idle' });
+  const [limit, setLimit] = useState(PAGE);
 
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
     if (open && !dialog.open) {
       setQuery('');
+      setLimit(PAGE);
       setSearch({ status: 'idle' });
       dialog.showModal();
     }
@@ -65,10 +69,11 @@ export function IngredientPicker({ open, title, foods, exclude, onPick, onClose 
   useEffect(() => {
     if (needle.length < 2) { setSearch({ status: 'idle' }); return; }
     let cancelled = false;
-    setSearch({ status: 'loading' });
+    // Beim Nachladen bleiben die bisherigen Treffer sichtbar
+    setSearch(current => current.status === 'done' && limit > PAGE ? current : { status: 'loading' });
     const timer = setTimeout(async () => {
       try {
-        const result = await searchFoods(needle);
+        const result = await searchFoods(needle, limit);
         if (cancelled) return;
         setSearch(result.status === 'error'
           ? result
@@ -76,14 +81,13 @@ export function IngredientPicker({ open, title, foods, exclude, onPick, onClose 
       } catch {
         if (!cancelled) setSearch({ status: 'error', message: 'Die Suche ist gerade nicht verfügbar.' });
       }
-    }, 350);
+    }, limit > PAGE ? 0 : 350);
     return () => { cancelled = true; clearTimeout(timer); };
-  }, [needle]);
+  }, [needle, limit]);
 
-  const lower = needle.toLocaleLowerCase('de-DE');
   const used = new Set(exclude);
-  const own = foods.filter(food => !used.has(food.id)
-    && (lower === '' || food.name.toLocaleLowerCase('de-DE').includes(lower)));
+  const available = foods.filter(food => !used.has(food.id));
+  const own = needle === '' ? available : rankFoods(available, foodNameQuery(needle));
   const ownIds = new Set(foods.map(food => food.id));
   const found = search.status === 'done'
     ? search.foods.filter(food => !ownIds.has(food.id) && !used.has(food.id)) : [];
@@ -126,7 +130,7 @@ export function IngredientPicker({ open, title, foods, exclude, onPick, onClose 
           <label className={styles.search}>
             <Search aria-hidden="true" size={20} />
             <span className={ui.visuallyHidden}>Zutat suchen</span>
-            <input type="search" placeholder="Zutat oder Barcode suchen..." value={query} onChange={event => setQuery(event.target.value)} />
+            <input type="search" placeholder="Zutat oder Barcode suchen..." value={query} onChange={event => { setQuery(event.target.value); setLimit(PAGE); }} />
           </label>
           <button className={`${ui.iconButton} ${ui.iconButtonFilled} ${styles.scan}`} type="button" disabled title="Scannen – folgt bald" aria-label="Zutat scannen (folgt bald)">
             <ScanLine aria-hidden="true" size={22} />
@@ -148,7 +152,13 @@ export function IngredientPicker({ open, title, foods, exclude, onPick, onClose 
             {search.status === 'done' && (found.length === 0
               ? <p className={styles.none}>Nichts gefunden.</p>
               : renderList(found.map(fromCatalog)))}
-            {search.status === 'done' && search.hasMore && <p className={styles.none}>Weitere Treffer – bitte genauer suchen.</p>}
+            {search.status === 'done' && search.hasMore && (limit < 100
+              // Solange weniger Treffer da sind als angefragt, läuft das Nachladen noch.
+              ? <button className={`${ui.secondaryButton} ${ui.small} ${styles.more}`} type="button"
+                  disabled={search.foods.length < limit} onClick={() => setLimit(current => current + PAGE)}>
+                  {search.foods.length < limit ? 'Lädt…' : 'Mehr laden'}
+                </button>
+              : <p className={styles.none}>Weitere Treffer – bitte genauer suchen.</p>)}
           </section>
         )}
       </div>

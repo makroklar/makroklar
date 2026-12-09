@@ -1,9 +1,10 @@
 'use client';
 
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { ArrowRight } from 'lucide-react';
 import { ADDITIVES, ALLERGENS, type Recipe } from '../../data/dashboardModel';
+import { suggestAllergens } from '../../data/allergenSuggestions';
 import { saveLmiv, unpublishDish } from '../../data/saveLmivAction';
 import { PhotoField } from './PhotoField';
 import ui from '../dashboard/Dashboard.module.css';
@@ -12,22 +13,35 @@ import styles from './LmivReview.module.css';
 
 const number = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 1 });
 
-function CheckboxGroup({ legend, options, checked, onToggle }: {
+function CheckboxGroup({ legend, options, checked, onToggle, suggestions }: {
   legend: string;
   options: readonly { code: string; label: string }[];
   checked: string[];
   onToggle: (code: string) => void;
+  /** Vorschläge aus den Zutaten: Code → Zutaten, aus denen der Vorschlag stammt */
+  suggestions?: ReadonlyMap<string, string[]>;
 }) {
   return (
     <fieldset className={styles.group}>
       <legend>{legend}</legend>
       <div className={styles.options}>
-        {options.map(option => (
-          <label key={option.code} className={styles.option}>
-            <input type="checkbox" checked={checked.includes(option.code)} onChange={() => onToggle(option.code)} />
-            {option.label}
-          </label>
-        ))}
+        {options.map(option => {
+          const sources = suggestions?.get(option.code);
+          const isChecked = checked.includes(option.code);
+          return (
+            <label key={option.code} className={styles.option}>
+              <input type="checkbox" checked={isChecked} onChange={() => onToggle(option.code)} />
+              <span className={styles.optionText}>
+                {option.label}
+                {sources && (
+                  <small className={isChecked ? styles.suggested : styles.suggestedMissing}>
+                    {isChecked ? 'Vorgeschlagen' : 'Vorgeschlagen, nicht ausgewählt'} · aus {sources.join(', ')}
+                  </small>
+                )}
+              </span>
+            </label>
+          );
+        })}
       </div>
     </fieldset>
   );
@@ -36,7 +50,11 @@ function CheckboxGroup({ legend, options, checked, onToggle }: {
 // Figma „LMIV-Freigabe“: Allergene/Zusatzstoffe bestätigen, dann auf die Speisekarte
 export function LmivReview({ recipe }: { recipe: Recipe }) {
   const router = useRouter();
-  const [allergens, setAllergens] = useState<string[]>(recipe.allergens ?? []);
+  // Vorschläge werden bei jedem Laden aus den aktuellen Zutaten (inkl. Basen) berechnet.
+  const suggestions = useMemo(() => suggestAllergens(recipe.ingredients, recipe.bases ?? []), [recipe.ingredients, recipe.bases]);
+  // Noch nichts ausgewählt und nicht bestätigt: Vorschläge vorauswählen. Eine gespeicherte Auswahl bleibt unverändert.
+  const preselect = !recipe.allergensConfirmed && (recipe.allergens ?? []).length === 0 && suggestions.size > 0;
+  const [allergens, setAllergens] = useState<string[]>(preselect ? [...suggestions.keys()] : recipe.allergens ?? []);
   const [additives, setAdditives] = useState<string[]>(recipe.additives ?? []);
   const [confirmed, setConfirmed] = useState(recipe.allergensConfirmed ?? false);
   const [saving, setSaving] = useState(false);
@@ -73,8 +91,13 @@ export function LmivReview({ recipe }: { recipe: Recipe }) {
           <h2 id="lmiv-title" className={ui.cardTitle}>Allergene & Zusatzstoffe</h2>
           <p className={ui.cardText}>Wähle alle Allergene und Zusatzstoffe aus, die das Gericht enthält.</p>
           {recipe.published && <p className={ui.notice}>Dieses Gericht ist veröffentlicht. Änderungen hier müssen erneut bestätigt werden.</p>}
-          <p className={ui.cardText}>Allergene werden noch nicht automatisch erkannt – bitte anhand aller Zutaten prüfen, auch der Zutaten in den Basen.</p>
-          <CheckboxGroup legend="Allergene" options={ALLERGENS} checked={allergens} onToggle={toggle(setAllergens)} />
+          <p className={ui.cardText}>
+            {suggestions.size > 0
+              ? `Aus den Zutatennamen vorgeschlagen: ${suggestions.size} ${suggestions.size === 1 ? 'Allergen' : 'Allergene'}${preselect ? ' (vorausgewählt)' : ''}.`
+              : 'Aus den Zutatennamen wurden keine Allergene erkannt.'}
+            {' '}Die Vorschläge sind nur eine Hilfe: Prüfe alle Zutaten, auch die in den Basen. Die Verantwortung für die Angaben bleibt bei dir.
+          </p>
+          <CheckboxGroup legend="Allergene" options={ALLERGENS} checked={allergens} onToggle={toggle(setAllergens)} suggestions={suggestions} />
           <CheckboxGroup legend="Zusatzstoffe" options={ADDITIVES} checked={additives} onToggle={toggle(setAdditives)} />
         </section>
 

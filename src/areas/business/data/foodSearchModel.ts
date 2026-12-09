@@ -22,6 +22,115 @@ export function literalNamePattern(name: string): string {
   return `%${name.replace(/[\\%_*]/g, character => `\\${character === '*' ? '%' : character}`)}%`;
 }
 
+// ---- Namenssuche: Suchbegriffe und Ranking ----
+// Der BLS benennt Grundzutaten oft anders als die Küche („Teigwaren“ statt „Nudeln“,
+// „Speisezwiebel“ statt „Zwiebel“). Häufige Begriffe werden deshalb zusätzlich unter ihrem
+// BLS-Namen gesucht. Geprüft mit rund 40 typischen Küchenbegriffen gegen BLS 4.0.
+const synonyms: Record<string, string[]> = {
+  spaghetti: ['teigwaren'], nudel: ['teigwaren'], pasta: ['teigwaren'], penne: ['teigwaren'],
+  makkaroni: ['teigwaren'], maccaroni: ['teigwaren'], tagliatelle: ['teigwaren'], fusilli: ['teigwaren'],
+  lasagneplatte: ['teigwaren'], 'hähnchen': ['huhn'], 'hühnchen': ['hähnchen', 'huhn'], chicken: ['hähnchen', 'huhn'],
+  'hähnchenbrust': ['hähnchen brustfilet'], 'hühnerbrust': ['hähnchen brustfilet'],
+  'hähnchenbrustfilet': ['hähnchen brustfilet'], rinderhack: ['rind hackfleisch'], hack: ['hackfleisch'],
+  'möhre': ['karotte'], karotte: ['möhre'], parmesan: ['hartkäse'], ei: ['hühnerei'], eier: ['hühnerei'],
+  mehl: ['weizen mehl'], weizenmehl: ['weizen mehl'], dinkelmehl: ['dinkel mehl'], roggenmehl: ['roggen mehl'],
+  zwiebel: ['speisezwiebel'], milch: ['vollmilch'], sahne: ['schlagsahne'], salz: ['speisesalz'],
+  quark: ['speisequark'], brokkoli: ['broccoli'], knoblauchzehe: ['knoblauch'], petersilie: ['petersilienblatt'],
+  zucker: ['zucker weiß'], speck: ['bauchspeck', 'frühstücksspeck'], bacon: ['frühstücksspeck'],
+};
+
+const normalize = (value: string) => value.toLocaleLowerCase('de-DE').replace(/\s+/g, ' ').trim();
+
+/** Einfacher Plural/Stamm: „Tomaten“ → „tomate“, „Kartoffeln“ → „kartoffel“, „Champignons“ → „champignon“ */
+function stem(word: string): string {
+  if (word.length >= 6 && /(?:on|in)s$/.test(word)) return word.slice(0, -1);
+  return word.length >= 5 && /[elr]n$/.test(word) && !word.endsWith('chen') ? word.slice(0, -1) : word;
+}
+
+// Zubereitungsangaben beschreiben nur die Form; gesucht wird nach dem eigentlichen Lebensmittel.
+const descriptors = new Set(['roh', 'gekocht', 'gebraten', 'gebacken', 'gegart', 'gedünstet', 'frisch', 'getrocknet',
+  'tiefgefroren', 'tk', 'konserve', 'abgetropft', 'geschält', 'ungeschält', 'natur']);
+
+export interface FoodNameQuery {
+  /** Alle Wörter der Suche, normalisiert und gestemmt, jeweils mit ihren Synonymen */
+  words: string[][];
+  /** Begriffe für die Datenbanksuche (Teilstring): das Hauptwort und seine Synonyme */
+  terms: string[];
+  /** Synonyme des Hauptworts (zählen etwas schwächer als der eingegebene Begriff) */
+  alternatives: string[];
+}
+
+const variants = (word: string) => [word, ...(synonyms[word] ?? [])];
+
+/** Zerlegt die Eingabe in Suchwörter. Das längste Wort, das keine Zubereitungsangabe ist, wird in der
+ *  Datenbank gesucht (mit Synonymen); die übrigen Wörter filtern danach. */
+export function foodNameQuery(value: string): FoodNameQuery {
+  const words = [...new Set(normalize(value).split(/[\s,;/]+/).filter(Boolean).map(stem))];
+  const main = [...words].sort((a, b) => Number(descriptors.has(a)) - Number(descriptors.has(b))
+    || b.length - a.length)[0] ?? '';
+  const terms = main ? variants(main) : [];
+  return { words: words.map(variants), terms, alternatives: terms.slice(1) };
+}
+
+// Wortgrenzen im BLS-Namen; ein Bindestrich verbindet Wörter („Käse-Grießnockerl“) und zählt nicht.
+const boundary = /[\s,;()/.]/;
+const pluralEnd = /^(?:n|en|e|s|er)?(?=$|[\s,;()/.])/;
+// Kurze Wörter („Ei“, „Öl“) bekommen keine Endung, sonst wäre „Eis“ ein Treffer für „Ei“.
+const exactEnd = /^(?=$|[\s,;()/.])/;
+
+/** Treffergüte eines Begriffs im Namen, kleiner = besser; null = kommt nicht vor.
+ *  0 der Name ist der Begriff · 1 ganzes Wort am Anfang („Butter gesalzen“) · 2 ganzes Wort später
+ *  („Weizen Mehl“) · 3 Ende eines zusammengesetzten Worts („Schlagsahne“) · 4 Anfang eines
+ *  zusammengesetzten Worts („Butterpilz“) · 5 mitten im Wort. Pluralendungen zählen ab 4 Buchstaben zum Wort. */
+function matchQuality(text: string, term: string): number | null {
+  const end = term.length >= 4 ? pluralEnd : exactEnd;
+  const head = text.split(',')[0].trim();
+  if (head.startsWith(term) && (head === term || term.length >= 4 && /^(?:n|en|e|s|er)$/.test(head.slice(term.length)))) return 0;
+  let best: number | null = null;
+  for (let index = text.indexOf(term); index >= 0; index = text.indexOf(term, index + 1)) {
+    const starts = index === 0 || boundary.test(text[index - 1]);
+    const ends = end.test(text.slice(index + term.length));
+    const quality = starts && ends ? (index === 0 ? 1 : 2) : ends ? 3 : starts ? 4 : 5;
+    if (best === null || quality < best) best = quality;
+  }
+  return best;
+}
+
+/** Rang eines Namens für die Suche, kleiner = besser; null = passt nicht. */
+export function rankFoodName(name: string, query: FoodNameQuery): number | null {
+  const text = normalize(name);
+  // Jedes Wort muss vorkommen, selbst oder über eines seiner Synonyme.
+  if (!query.words.every(options => options.some(option => text.includes(option)))) return null;
+  let best: number | null = null;
+  for (const term of query.terms) {
+    const quality = matchQuality(text, term);
+    if (quality === null) continue;
+    // Ein Synonym, das den Begriff enthält, ist dessen üblicher BLS-Eintrag („Zucker weiß“, „Speisezwiebel“)
+    // und kommt leicht vor; ein Ersatzwort („Teigwaren“ für „Nudeln“) leicht nach dem eingegebenen Begriff.
+    const preference = !query.alternatives.includes(term) ? 0 : term.includes(query.terms[0]) ? -15 : 5;
+    const score = quality * 100 + preference;
+    if (best === null || score < best) best = score;
+  }
+  if (best === null) return null;
+  // Einfache Grundzutaten vor zusammengesetzten Gerichten
+  const wordCount = text.split(/[\s,]+/).filter(Boolean).length;
+  let complexity = wordCount * 4;
+  if (text.includes('(')) complexity += 25;
+  if (/\b(mit|und|in)\b/.test(text)) complexity += 20;
+  if (/\broh\b/.test(text)) complexity -= 12;
+  return best + Math.min(complexity, 99);
+}
+
+/** Sortiert Treffer nach Relevanz; bei Gleichstand kürzere Namen, dann alphabetisch. */
+export function rankFoods<T extends { name: string }>(items: readonly T[], query: FoodNameQuery): T[] {
+  return items
+    .map(item => ({ item, rank: rankFoodName(item.name, query) }))
+    .filter((entry): entry is { item: T; rank: number } => entry.rank !== null)
+    .sort((a, b) => a.rank - b.rank || a.item.name.length - b.item.name.length
+      || a.item.name.localeCompare(b.item.name, 'de'))
+    .map(entry => entry.item);
+}
+
 export function hasCompleteCatalogNutrition(food: CatalogFood): boolean {
   return food.basis !== null && (food.source.kind === 'bls' || food.preparation !== null)
     && [food.energyKcal, food.proteinG, food.fatG, food.carbohydrateG]

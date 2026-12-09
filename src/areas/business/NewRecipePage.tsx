@@ -29,7 +29,7 @@ export async function NewRecipePage({ kind }: { kind: RecipeKind }) {
         weighing={false}
         foods={foods}
         save={dish ? { mode: 'newDish', href: '/business/rezepte' } : { mode: 'newBasis', href: '/business/rezepte' }}
-        basisOptions={dish ? bases.map(basis => ({ id: basis.slug.slice('basis-'.length), name: basis.name, unit: basis.cookedUnit })) : undefined}
+        basisOptions={dish ? bases.map(basis => ({ id: basis.slug.slice('basis-'.length), name: basis.name, unit: basis.cookedUnit, nutrients: basis.nutrientsPerUnit })) : undefined}
       />
     </div>
   );

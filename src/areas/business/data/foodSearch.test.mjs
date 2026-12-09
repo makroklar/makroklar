@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
 import test, { beforeEach, after } from 'node:test';
-import { appendCatalogFood, hasCompleteCatalogNutrition, fromBls, fromOpenFoodFacts, literalNamePattern, normalizeBarcode, parseFoodQuery } from './foodSearchModel.ts';
+import { appendCatalogFood, foodNameQuery, hasCompleteCatalogNutrition, fromBls, fromOpenFoodFacts, literalNamePattern, normalizeBarcode, parseFoodQuery, rankFoods } from './foodSearchModel.ts';
 
 const serverMock = 'data:text/javascript,' + encodeURIComponent('export const createClient = async () => globalThis.__foodClient;');
 registerHooks({ resolve(specifier, context, next) {
@@ -140,7 +140,7 @@ test('name search reads only active BLS, returns four mapped nutrients, never ca
   assert.equal(result.status, 'success'); assert.equal(result.foods[0].name, 'Apfel');
   assert.equal(result.foods[0].energyKcal, 0); assert.equal(state.requests.length, 0);
   assert.deepEqual(state.tables[0].filters, [['eq', 'source', 'bls'], ['eq', 'is_active', true]]);
-  assert.equal(state.tables[1].limit, 21);
+  assert.equal(state.tables[1].limit, 400);
   assert.ok(state.tables.slice(1).every(call => call.filters.some(filter => filter[1] === 'dataset_id' && filter[2] === dataset.id)));
 });
 
@@ -150,7 +150,50 @@ test('name results are capped at 20 with a visible more-results signal; empty se
   assert.equal(result.foods.length, 20); assert.equal(result.hasMore, true);
   state.foods = []; state.tables = [];
   assert.deepEqual(await searchFoods('Unknown'), { status: 'success', foods: [], hasMore: false });
-  assert.equal(state.tables.length, 2); assert.equal(state.requests.length, 0);
+  assert.equal(state.tables.length, 4); assert.equal(state.requests.length, 0);
+});
+
+test('more results are loaded in pages of 20 up to 100', async () => {
+  state.foods = Array.from({ length: 130 }, (_, i) => ({ bls_code: `A${i}`, name_de: `Apfel ${i}` }));
+  assert.equal((await searchFoods('Apfel', 40)).foods.length, 40);
+  assert.equal((await searchFoods('Apfel', 500)).foods.length, 100);
+  for (const limit of [5, '40', null, 2.5]) assert.equal((await searchFoods('Apfel', limit)).foods.length, 20);
+});
+
+const names = list => list.map(name => ({ name }));
+const ranked = (query, list) => rankFoods(names(list), foodNameQuery(query)).map(food => food.name);
+const pasta = ['Auflauf aus Teigwaren eifrei, mit Kochschinken', 'Bami Goreng (Eierteigwaren gebraten mit Gemüse und Hähnchenfleisch)',
+  'Cannelloni al forno, Teigwaren gefüllt mit Bologneser Sauce, mit Käse überbacken', 'Dinkelteigwaren eifrei, roh',
+  'Glasnudeln aus Mungbohnenstärke, roh', 'Spaghetti Aglio e olio (Teigwaren eifrei, mit Knoblauch und Öl)',
+  'Teigwaren eifrei, gekocht', 'Teigwaren eifrei, roh', 'Eier-Frischteigwaren gekocht'];
+
+test('plain ingredients rank before composite dishes (issue #25)', () => {
+  assert.equal(ranked('Teigwaren', pasta)[0], 'Teigwaren eifrei, roh');
+  assert.equal(ranked('Nudeln', pasta)[0], 'Teigwaren eifrei, roh');
+  assert.equal(ranked('Spaghetti', pasta)[0], 'Teigwaren eifrei, roh');
+  assert.equal(ranked('Pasta', pasta)[0], 'Teigwaren eifrei, roh');
+  // Ein direkter Treffer bleibt in der Liste, auch wenn das Synonym zuerst kommt
+  assert.ok(ranked('Spaghetti', pasta).includes('Spaghetti Aglio e olio (Teigwaren eifrei, mit Knoblauch und Öl)'));
+  const tomato = ['Ketchup (Tomatenketchup)', 'Tomate roh', 'Tomaten-Mozzarella-Salat', 'Tomatenmark'];
+  assert.equal(ranked('Tomaten', tomato)[0], 'Tomate roh');
+  assert.deepEqual(ranked('Tomate roh', tomato), ['Tomate roh']);
+});
+
+test('search words: plurals are stemmed, synonyms searched as extra terms, other words filter', () => {
+  assert.deepEqual(foodNameQuery('Nudeln').terms, ['nudel', 'teigwaren']);
+  assert.deepEqual(foodNameQuery('Kartoffeln gekocht').terms, ['kartoffel']);
+  assert.deepEqual(foodNameQuery('Hähnchen').terms, ['hähnchen', 'huhn']);
+  assert.deepEqual(ranked('Hähnchen', ['Huhn Brust, roh', 'Hähnchen Brustfilet, gebraten', 'Rind Hüfte']).sort(),
+    ['Huhn Brust, roh', 'Hähnchen Brustfilet, gebraten'].sort());
+  assert.deepEqual(ranked('Nudeln gekocht', pasta), ['Teigwaren eifrei, gekocht', 'Eier-Frischteigwaren gekocht']);
+});
+
+test('synonym terms and word starts are searched in BLS as separate literal queries', async () => {
+  state.foods = [{ bls_code: 'T1', name_de: 'Teigwaren eifrei, roh' }];
+  const result = await searchFoods('Spaghetti');
+  const searches = state.tables.filter(call => call.table === 'bls_foods');
+  assert.deepEqual(searches.map(call => call.filters.find(filter => filter[0] === 'ilike')[2]), ['%spaghetti%', 'spaghetti%', '% spaghetti%', '%teigwaren%', 'teigwaren%', '% teigwaren%']);
+  assert.equal(result.foods.length, 1);
 });
 
 test('database failures are not presented as empty results and do not leak details', async () => {
@@ -248,4 +291,31 @@ test('unconfirmed OFF results stay in process memory for five minutes; concurren
   clock += 2 * 60_000;
   await searchFoods(barcode);
   assert.equal(state.requests.length, 2);
+});
+
+// Echte BLS-4.0-Namen aus einem Durchlauf mit typischen Küchenbegriffen
+test('whole words rank before compound words, BLS names for kitchen words come first', () => {
+  const first = (query, list) => ranked(query, list)[0];
+  assert.equal(first('Butter', ['Butterpilz roh', 'Butterreis', 'Buttermilch', 'Butter gesalzen', 'Süßrahmbutter']), 'Butter gesalzen');
+  assert.equal(first('Sahne', ['Sahnelikör', 'Sahnehering', 'Sahne-Käsesauce', 'Schlagsahne mind. 30 % Fett']), 'Schlagsahne mind. 30 % Fett');
+  assert.equal(first('Milch', ['Milchschokolade', 'Milchshake 3,5 % Fett, aromatisiert, gesüßt',
+    'Milch fettarm, frisch, 1,5 % Fett, pasteurisiert', 'Vollmilch frisch, 3,5 % Fett, pasteurisiert']), 'Vollmilch frisch, 3,5 % Fett, pasteurisiert');
+  assert.equal(first('Mehl', ['Mehlmischung glutenfrei', 'Mais Mehl', 'Reis Mehl', 'Weizen Mehl, Type 550', 'Weizen Mehl, Type 405']),
+    'Weizen Mehl, Type 405');
+  assert.equal(first('Zwiebeln', ['Zwiebeln gebraten', 'Zwiebelkuchen ohne Speck', 'Perlzwiebel roh', 'Speisezwiebel roh']), 'Speisezwiebel roh');
+  assert.equal(first('Kartoffeln', ['Kartoffel-Schupfnudeln roh', 'Kartoffelwurst', 'Kartoffel geschält, roh']), 'Kartoffel geschält, roh');
+  assert.equal(first('Salz', ['Steinsalz', 'Salzburger Nockerl gebacken', 'Speisesalz/Siedesalz/Tafelsalz']), 'Speisesalz/Siedesalz/Tafelsalz');
+  assert.equal(first('Zucker', ['Zuckermais roh', 'Zucker braun (Kandisfarin/Rohzucker)', 'Zucker weiß (Raffinadezucker/Weißzucker)']), 'Zucker weiß (Raffinadezucker/Weißzucker)');
+  assert.equal(first('Eier', ['Eierteigwaren roh', 'Eierlikör', 'Hühnerei roh']), 'Hühnerei roh');
+  // Kurze Wörter ohne Pluralendung: „Eis“ ist kein Treffer für „Ei“
+  assert.deepEqual(ranked('Ei', ['Eis Vanille', 'Eier-Frischteigwaren roh', 'Hühnerei roh']), ['Hühnerei roh', 'Eier-Frischteigwaren roh', 'Eis Vanille']);
+  assert.equal(first('Brokkoli', ['Broccoliauflauf', 'Broccoli roh']), 'Broccoli roh');
+  assert.equal(first('Hackfleisch', ['Hackfleisch-Kohlpudding', 'Hackfleischteig roh', 'Rind/Schwein, Hackfleisch gemischt, roh']),
+    'Rind/Schwein, Hackfleisch gemischt, roh');
+  assert.equal(first('Hähnchenbrust', ['Hähnchenbrustfilet paniert, gebraten', 'Hähnchen Brustfilet, roh']), 'Hähnchen Brustfilet, roh');
+  assert.equal(first('Joghurt', ['Joghurt-Dip', 'Joghurteis', 'Joghurt 3,5 % Fett']), 'Joghurt 3,5 % Fett');
+  assert.equal(first('Champignons', ['Champignons gefüllt, überbacken', 'Champignonsuppe', 'Champignon roh']), 'Champignon roh');
+  assert.equal(first('Speck', ['Zwiebelkuchen ohne Speck', 'Linsen-Eintopf mit Speck', 'Schwein Bauchspeck, Rohpökelware, geräuchert']),
+    'Schwein Bauchspeck, Rohpökelware, geräuchert');
+  assert.equal(first('Rinderhack', ['Kalb Hackfleisch, roh', 'Rind Hackfleisch, roh', 'Schwein Hackfleisch, roh']), 'Rind Hackfleisch, roh');
 });

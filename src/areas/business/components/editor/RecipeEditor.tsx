@@ -1,15 +1,17 @@
 'use client';
 
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowRight, ChevronDown, Info } from 'lucide-react';
+import { ArrowRight, CheckCircle2, ChevronDown, Info } from 'lucide-react';
 import { IconWeightKg } from '@/shared/components/icons/IconWeightKg';
 import { BASIS_CATEGORIES, DISH_CATEGORIES, guessDishCategory, type BasisUse, type Ingredient, type RecipeKind } from '../../data/dashboardModel';
 import type { RestaurantFood } from '../../data/restaurantData';
 import { saveBasis, saveDish } from '../../data/saveDashboardAction';
+import { previewNutrition } from '../../data/nutritionPreview';
 import { BasisRows, type BasisOption } from './BasisRows';
 import { IngredientRows } from './IngredientRows';
+import { NutritionPreviewCard } from './NutritionPreviewCard';
 import { PhotoField } from './PhotoField';
 import ui from '../dashboard/Dashboard.module.css';
 import styles from './Editor.module.css';
@@ -55,6 +57,16 @@ interface RecipeEditorProps {
   secondary?: { href: string; label: string };
   /** Nur Gerichte: Basen des Restaurants zum Hinzufügen */
   basisOptions?: BasisOption[];
+  /** Nur Gerichte: steht auf der Speisekarte (eine Rezeptänderung nimmt es herunter) */
+  published?: boolean;
+}
+
+/** Zutaten und Basen als Vergleichswert: Ändert sich das, setzt die Datenbank die Freigabe zurück. */
+function recipeFingerprint(ingredients: readonly Ingredient[], bases: readonly BasisUse[]): string {
+  return JSON.stringify([
+    ingredients.map(entry => [entry.foodId ?? entry.id, entry.quantity, entry.unit]).sort(),
+    bases.map(entry => [entry.basisId, entry.quantity]).sort(),
+  ]);
 }
 
 const number = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 2 });
@@ -66,7 +78,7 @@ function toNumber(value: string): number | undefined {
   return Number.isFinite(parsed) ? parsed : undefined;
 }
 
-export function RecipeEditor({ kind, initial, ingredientsTitle, ingredientsHint, weighing, foods, save, secondary, basisOptions = [] }: RecipeEditorProps) {
+export function RecipeEditor({ kind, initial, ingredientsTitle, ingredientsHint, weighing, foods, save, secondary, basisOptions = [], published = false }: RecipeEditorProps) {
   const router = useRouter();
   const [name, setName] = useState('');
   const [ingredients, setIngredients] = useState(initial.ingredients);
@@ -80,6 +92,8 @@ export function RecipeEditor({ kind, initial, ingredientsTitle, ingredientsHint,
   const [prep, setPrep] = useState(initial.prepMinutes?.toString() ?? '');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** Rückmeldung nach dem Speichern: Schlüssel des Gerichts, und ob es dabei von der Karte genommen wurde */
+  const [saved, setSaved] = useState<{ key: string; unpublished: boolean; fingerprint: string } | null>(null);
 
   const real = save.mode !== 'preview';
   const isNew = save.mode === 'newDish' || save.mode === 'newBasis';
@@ -93,6 +107,19 @@ export function RecipeEditor({ kind, initial, ingredientsTitle, ingredientsHint,
   const cookedValue = toNumber(cooked);
   const loss = rawTotal > 0 && cookedValue !== undefined ? ((rawTotal - cookedValue) / rawTotal) * 100 : 0;
   const priceValue = toNumber(price);
+
+  // Live-Vorschau der Nährwerte pro Portion (nur Gerichte), gleiche Rechnung wie in der Datenbank
+  const foodNutrients = useMemo(() => new Map(foods.map(food => [food.id, food.nutrients])), [foods]);
+  const basisNutrients = useMemo(() => new Map(basisOptions.map(option => [option.id, option.nutrients])), [basisOptions]);
+  const preview = kind === 'dish'
+    ? previewNutrition(ingredients, bases, id => foodNutrients.get(id), id => basisNutrients.get(id)) : null;
+  // Veröffentlichtes Gericht: Änderungen an Zutaten oder Mengen nehmen es beim Speichern von der Karte.
+  const fingerprint = recipeFingerprint(ingredients, bases);
+  const recipeChanged = fingerprint !== recipeFingerprint(initial.ingredients, initial.bases ?? []);
+  const willUnpublish = kind === 'dish' && save.mode === 'dish' && published && recipeChanged;
+  const lockedAfterSave = isNew && saved !== null;
+  // Bei vorhandenen Rezepten verschwindet die Bestätigung, sobald wieder etwas geändert wird.
+  const showSaved = saved !== null && (isNew || saved.fingerprint === fingerprint);
 
   const quantitiesComplete = quantities.every(entry => entry.quantity !== null && entry.quantity > 0);
   // Basen: gekochtes Endgewicht ist optional, muss aber größer als 0 sein, wenn es eingetragen ist
@@ -128,7 +155,8 @@ export function RecipeEditor({ kind, initial, ingredientsTitle, ingredientsHint,
             ? { key: save.key, lines, bases: basisLines, newFoods }
             : { newDish: { name: name.trim(), price: priceValue === undefined ? null : Math.round(priceValue * 100) / 100 }, lines, bases: basisLines, newFoods });
       if (result.status === 'error') { setError(result.message); return; }
-      router.push(save.href);
+      // Auf der Seite bleiben und bestätigen; der nächste Schritt steht in der Rückmeldung.
+      setSaved({ key: result.key, unpublished: willUnpublish, fingerprint });
       router.refresh();
     } catch {
       setError('Das Speichern konnte nicht bestätigt werden. Bitte versuche es erneut.');
@@ -276,24 +304,59 @@ export function RecipeEditor({ kind, initial, ingredientsTitle, ingredientsHint,
             {real && !basisSave && <p className={styles.fieldsNote}>Wird noch nicht gespeichert.</p>}
             {basisSave && <p className={styles.fieldsNote}>Gesamtgewicht der fertigen Basis. Ohne dieses Gewicht bleiben die Nährwerte offen.</p>}
           </section>
+
+          {preview && <NutritionPreviewCard preview={preview} />}
         </div>
       </div>
 
+      {willUnpublish && !showSaved && (
+        <p className={ui.notice} role="note">
+          Dieses Gericht steht auf der Speisekarte. Wenn du die geänderten Zutaten oder Mengen speicherst, wird es von der
+          Karte genommen und muss in der LMIV-Freigabe neu bestätigt werden.
+        </p>
+      )}
+
       {error && <p className={ui.errorNotice} role="alert">{error}</p>}
+
+      {saved && showSaved && (
+        <div className={styles.savedNotice} role="status">
+          <CheckCircle2 aria-hidden="true" size={22} />
+          <div>
+            <strong>{kind === 'dish' ? 'Gericht gespeichert' : 'Basis gespeichert'}</strong>
+            <p>
+              {kind === 'dish'
+                ? saved.unpublished
+                  ? 'Das Gericht wurde von der Speisekarte genommen. Prüfe jetzt die Allergene und veröffentliche es erneut.'
+                  : 'Als Nächstes prüfst du die Allergene und veröffentlichst das Gericht auf der Speisekarte.'
+                : 'Die Nährwerte der Gerichte mit dieser Basis werden neu berechnet.'}
+            </p>
+            <div className={styles.savedActions}>
+              {kind === 'dish' && (
+                <Link className={`${ui.primaryButton} ${ui.small}`} href={`/business/aufgaben/lmiv-freigabe/${saved.key}`}>
+                  Jetzt zur LMIV-Freigabe <ArrowRight aria-hidden="true" size={18} />
+                </Link>
+              )}
+              <Link className={`${ui.secondaryButton} ${ui.small}`} href={save.href}>Zur Übersicht</Link>
+            </div>
+          </div>
+        </div>
+      )}
 
       <div className={styles.footer}>
         {secondary && (
           <Link className={`${ui.secondaryButton} ${ui.large}`} href={secondary.href}>{secondary.label}</Link>
         )}
-        <button
-          className={`${ui.primaryButton} ${ui.large}`}
-          type="button"
-          disabled={!complete || saving}
-          title={complete ? undefined : hint}
-          onClick={() => void submit()}
-        >
-          {saving ? 'Wird gespeichert…' : 'Speichern'} <ArrowRight aria-hidden="true" size={20} />
-        </button>
+        {!lockedAfterSave && (
+          <button
+            className={`${ui.primaryButton} ${ui.large}`}
+            type="button"
+            disabled={!complete || saving}
+            title={complete ? undefined : hint}
+            onClick={() => void submit()}
+          >
+            {saving ? 'Wird gespeichert…' : 'Speichern'} <ArrowRight aria-hidden="true" size={20} />
+          </button>
+        )}
       </div>
     </>
   );

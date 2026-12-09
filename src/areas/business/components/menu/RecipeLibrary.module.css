@@ -11,8 +11,8 @@
 }
 
 .search:focus-within {
-  outline: 2px solid var(--color-primary);
-  outline-offset: 1px;
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 1px var(--color-primary);
 }
 
 .search input {
@@ -25,7 +25,8 @@
   font-size: 14px;
 }
 
-.search input:focus {
+.search input:focus,
+.search input:focus-visible {
   outline: none;
 }
 

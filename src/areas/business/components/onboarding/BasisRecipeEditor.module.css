@@ -28,3 +28,12 @@
   .foodName { grid-column: 1 / -1; }
   .line .textButton { justify-self: start; }
 }
+
+/* Eingabefelder haben schon einen Rahmen: Fokus als dickerer Rahmen statt zweitem Ring */
+.editor input:not([type='checkbox']):not([type='radio']):not([type='file']):focus-visible,
+.editor select:focus-visible,
+.editor textarea:focus-visible {
+  outline: none;
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 1px var(--color-primary);
+}

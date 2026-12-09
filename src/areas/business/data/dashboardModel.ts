@@ -2,6 +2,7 @@
 // Die Daten selbst liest restaurantData.ts aus Supabase und bildet sie auf diese Typen ab.
 
 import type { CatalogFood } from '../types/catalogFood';
+import type { FoodNutrients } from './nutritionPreview';
 
 export type TaskId = 'import-pruefen' | 'basis-abwiegen' | 'gerichte-einrichten' | 'lmiv-freigabe';
 export type RecipeKind = 'dish' | 'basis';
@@ -57,6 +58,8 @@ export interface Recipe {
   cookedWeight: number | null;
   /** Einheit des gekochten Gewichts bzw. der Endmenge (Basen können in ml gemessen sein) */
   cookedUnit: 'g' | 'ml';
+  /** Nur Basen: Nährwerte je g bzw. ml der fertigen Basis, für die Vorschau in Gerichten */
+  nutrientsPerUnit?: FoodNutrients | null;
   /** Nur Gerichte */
   portion?: { size: number; unit: string };
   price?: number;
