@@ -9,7 +9,7 @@ export type DishCardProps = {
   description?: string;
   /** Preis in Euro, z. B. 13.9 – ohne Preis steht dort nichts */
   price?: number | null;
-  /** Ohne Bild erscheint ein Teller als Platzhalter */
+  /** Ohne Bild erscheint ein weißer Kreis mit „Kein Bild“ */
   image?: StaticImageData | string;
   kcal: number;
   /** Nährwerte in Gramm */
@@ -31,7 +31,7 @@ export function DishCard({ name, description, price, image, kcal, fat, protein, 
         {image ? (
           <Image className={styles.image} src={image} alt={name} fill sizes="117px" />
         ) : (
-          <PlatePlaceholder />
+          <div className={styles.placeholder}>Kein Bild</div>
         )}
       </div>
 
@@ -62,15 +62,5 @@ export function DishCard({ name, description, price, image, kcal, fat, protein, 
     <Link href={href} className={styles.link}>
       {card}
     </Link>
-  );
-}
-
-// Leerer Teller, solange das Restaurant kein Foto hochgeladen hat
-function PlatePlaceholder() {
-  return (
-    <svg className={styles.placeholder} viewBox="0 0 112 110" aria-hidden>
-      <circle cx="56" cy="55" r="48" className={styles.plateRim} />
-      <circle cx="56" cy="55" r="32" className={styles.plateCenter} />
-    </svg>
   );
 }
