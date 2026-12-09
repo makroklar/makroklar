@@ -306,6 +306,8 @@ export type Database = {
           category: string | null
           client_id: string | null
           cooked_weight_g: number | null
+          description: string | null
+          photo_path: string | null
           created_at: string
           id: string
           manual_price: number | null
@@ -328,6 +330,8 @@ export type Database = {
           category?: string | null
           client_id?: string | null
           cooked_weight_g?: number | null
+          description?: string | null
+          photo_path?: string | null
           created_at?: string
           id?: string
           manual_price?: number | null
@@ -350,6 +354,8 @@ export type Database = {
           category?: string | null
           client_id?: string | null
           cooked_weight_g?: number | null
+          description?: string | null
+          photo_path?: string | null
           created_at?: string
           id?: string
           manual_price?: number | null
@@ -613,16 +619,25 @@ export type Database = {
           created_at: string
           id: string
           name: string
+          occupancy: string
+          occupancy_updated_at: string | null
+          wait_minutes: number | null
         }
         Insert: {
           created_at?: string
           id?: string
           name: string
+          occupancy?: string
+          occupancy_updated_at?: string | null
+          wait_minutes?: number | null
         }
         Update: {
           created_at?: string
           id?: string
           name?: string
+          occupancy?: string
+          occupancy_updated_at?: string | null
+          wait_minutes?: number | null
         }
         Relationships: []
       }
@@ -631,6 +646,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      can_edit_dish_photo: { Args: { object_name: string }; Returns: boolean }
       complete_restaurant_registration: { Args: never; Returns: string }
       create_restaurant: { Args: { restaurant_name: string }; Returns: string }
       get_basis_recipe_nutrition: {
@@ -661,6 +677,12 @@ export type Database = {
           unit: string
         }[]
       }
+      get_guest_dish: {
+        Args: { target_dish_id: string; target_restaurant_id: string }
+        Returns: Json
+      }
+      get_guest_menu: { Args: { target_restaurant_id: string }; Returns: Json }
+      is_public_dish_photo: { Args: { object_name: string }; Returns: boolean }
       import_lightspeed_items: {
         Args: { imported_items: Json; target_restaurant_id: string }
         Returns: number
@@ -696,6 +718,10 @@ export type Database = {
         }
         Returns: string
       }
+      save_dish_description: {
+        Args: { dish_description: string; target_dish_id: string }
+        Returns: string
+      }
       save_dish_details: {
         Args: {
           dish_category: string
@@ -723,12 +749,20 @@ export type Database = {
         }
         Returns: Json
       }
+      set_dish_photo: {
+        Args: { new_photo_path: string; target_dish_id: string }
+        Returns: string
+      }
       set_dish_published: {
         Args: { published: boolean; target_dish_id: string }
         Returns: string
       }
       set_dish_recipe_confirmed: {
         Args: { confirmed: boolean; target_dish_id: string }
+        Returns: string
+      }
+      set_restaurant_occupancy: {
+        Args: { custom_wait_minutes: number; occupancy_level: string; target_restaurant_id: string }
         Returns: string
       }
     }
