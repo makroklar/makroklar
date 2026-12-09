@@ -4,9 +4,22 @@ Offene Punkte, die noch nicht erledigt sind. Erledigtes einfach löschen.
 
 ## Fotos von Gerichten
 
-Stand: Der Foto-Editor (`src/areas/business/components/editor/PhotoField.tsx`, `PhotoCropDialog.tsx`) läuft nur im Browser. Fotos werden noch nirgends gespeichert und sind nach dem Neuladen weg.
+Stand: Die Datenbank ist vorbereitet (Migration `20261209000100_add_guest_content`): Spalte `dishes.photo_path`, `set_dish_photo` und Storage-Policies für `dish-photos` (Pfad `<restaurant_id>/<dish_id>/<datei>.webp`). Der Foto-Editor (`src/areas/business/components/editor/PhotoField.tsx`, `PhotoCropDialog.tsx`) lädt aber noch nichts hoch, das Foto ist nach dem Neuladen weg.
 
-- [ ] **Upload bauen:** fertiges Foto nach „Übernehmen“ in den Supabase-Storage-Bucket `dish-photos` hochladen und am Gericht speichern.
-- [ ] **Storage-Policies:** Lese- und Schreibrechte je Restaurant (z. B. Pfad `<restaurant_id>/<dish_id>.webp`, nur Mitglieder des Restaurants). Bis dahin kommt nur der Service-Key an den Bucket.
+- [ ] **Upload bauen:** fertiges Foto nach „Übernehmen“ nach `dish-photos` hochladen (neuer Dateiname je Upload), dann `set_dish_photo` aufrufen und die zurückgegebene alte Datei löschen. Beim Öffnen des Editors das gespeicherte Foto anzeigen.
+- [ ] **Gericht löschen:** die Fotos des Gerichts im Bucket mit entfernen (sonst bleiben verwaiste Dateien).
 - [ ] **Kategorie und Zubereitungszeit speichern:** werden im Gericht-Editor angezeigt, aber noch nicht gesichert.
 - [ ] **Datenschutzerklärung:** solange Modell und Laufzeit von Hugging Face und jsDelivr kommen, dort erwähnen.
+
+## Gastansicht
+
+Stand: Die Datenbank liefert alles über `get_guest_menu` und `get_guest_dish` (Migration `20261209000200_create_guest_menu`, PR #35). Die Beispielseiten unter `/guest` bleiben mit Beispieldaten.
+
+- [ ] **Speisekarte** unter `/restaurant/<restaurant-id>` mit `get_guest_menu` (lokal auf Branch `gastansicht-daten` begonnen, noch nicht committet).
+- [ ] **Detailansicht** unter `/restaurant/<restaurant-id>/<dish-id>` mit `get_guest_dish`.
+- [ ] **Foto anzeigen:** `photoPath` aus `get_guest_menu` / `get_guest_dish` als signierte URL laden. Bis dahin steht ein Teller als Platzhalter.
+- [ ] **Beschreibung:** Feld im Gericht-Editor (`save_dish_description`), Anzeige auf der Speisekarte (`description` kommt schon mit).
+- [ ] **Beschreibung mit den übrigen Details speichern:** sobald `unternehmenansicht` in `main` ist, `description` in `dish_details` von `save_dashboard_dish` aufnehmen (neue Migration) und `save_dish_description` dann nicht mehr vom Editor aufrufen. Grund: `save_dish_details` blieb in PR #35 unverändert, weil `save_dashboard_dish` es mit fester Signatur aufruft. Bis dahin speichert der Editor Rezept und Beschreibung in zwei Aufrufen, also nicht in einer Transaktion. Vorher mit Hozan abstimmen, es ist seine Funktion.
+- [ ] **Auslastung:** `OccupancyCard.tsx` speichert über `set_restaurant_occupancy` und liest den Stand beim Laden. Die Speisekarte zeigt `occupancy` aus `get_guest_menu`.
+- [ ] **„beliebt.“:** woran ein Gericht beliebt ist, festlegen (von Hand markieren oder aus Kassendaten), dann die Kategorie wieder einblenden.
+- [ ] **Restaurant-Logo:** in der Kopfzeile steht noch das makroklar-Logo.
