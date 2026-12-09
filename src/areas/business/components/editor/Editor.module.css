@@ -472,6 +472,37 @@
   gap: var(--space-3);
 }
 
+/* Rückmeldung nach dem Speichern mit nächstem Schritt */
+.savedNotice {
+  display: flex;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-radius: var(--radius-button);
+  background: var(--color-accent-light);
+  color: var(--color-text-strong);
+}
+
+.savedNotice > svg {
+  flex-shrink: 0;
+  color: var(--color-primary);
+}
+
+.savedNotice strong {
+  font-size: 15px;
+}
+
+.savedNotice p {
+  margin: var(--space-1) 0 0;
+  font-size: 13px;
+}
+
+.savedActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}
+
 @media (max-width: 1000px) {
   .layout {
     grid-template-columns: 1fr;

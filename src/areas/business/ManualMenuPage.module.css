@@ -135,3 +135,12 @@
   outline: 2px solid var(--color-primary);
   outline-offset: var(--space-1);
 }
+
+/* Eingabefelder haben schon einen Rahmen: Fokus als dickerer Rahmen statt zweitem Ring */
+.page input:not([type='checkbox']):not([type='radio']):not([type='file']):focus-visible,
+.page select:focus-visible,
+.page textarea:focus-visible {
+  outline: none;
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 1px var(--color-primary);
+}

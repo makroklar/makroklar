@@ -390,9 +390,10 @@ a.row:hover {
   outline: none;
 }
 
+/* Fokus: Rahmen wird dicker statt eines zweiten Rings daneben (sonst wirkt er doppelt) */
 .field:focus-within {
-  outline: 2px solid var(--color-primary);
-  outline-offset: 1px;
+  outline: none;
+  box-shadow: 0 0 0 1px var(--color-primary);
 }
 
 .fieldUnit {

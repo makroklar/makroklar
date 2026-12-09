@@ -5,7 +5,9 @@
 .button { flex-shrink: 0; min-height: 2.75rem; padding: var(--space-2) var(--space-4); border: 0; border-radius: var(--radius-md); background: var(--color-primary); color: var(--color-accent); font: inherit; font-weight: var(--font-weight-semibold); cursor: pointer; }
 .button:hover:not(:disabled) { background: var(--color-accent-light); color: var(--color-primary); }
 .button:disabled { opacity: 0.6; cursor: not-allowed; }
-.input:focus-visible, .button:focus-visible, .help a:focus-visible { outline: 2px solid var(--color-primary); outline-offset: var(--space-1); }
+.button:focus-visible, .help a:focus-visible { outline: 2px solid var(--color-primary); outline-offset: var(--space-1); }
+/* Eingabefeld hat schon einen Rahmen: Fokus als dickerer Rahmen statt zweitem Ring */
+.input:focus-visible { outline: none; box-shadow: 0 0 0 1px var(--color-primary); }
 .help { margin: var(--space-2) 0 0; color: var(--color-text-muted); font-size: 0.875em; overflow-wrap: anywhere; }
 .help a { color: var(--color-primary); }
 .status { margin: var(--space-3) 0; }

@@ -81,7 +81,8 @@
 }
 
 .search:focus-within {
-  outline: 2px solid var(--color-primary);
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 1px var(--color-primary);
 }
 
 /* Höhe kommt vom Suchfeld (Flex-Stretch), Breite folgt quadratisch. */
@@ -160,4 +161,14 @@
 .content > section .list {
   max-height: 240px;
   overflow-y: auto;
+}
+
+.more {
+  display: flex;
+  margin: 12px auto 0;
+}
+
+/* Das Suchfeld zeigt den Fokus am Rahmen (.search:focus-within), nicht zusätzlich am Eingabefeld */
+.dialog .search input:focus-visible {
+  outline: none;
 }

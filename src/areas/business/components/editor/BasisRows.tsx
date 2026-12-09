@@ -2,6 +2,7 @@
 
 import { Trash2 } from 'lucide-react';
 import type { BasisUse } from '../../data/dashboardModel';
+import type { FoodNutrients } from '../../data/nutritionPreview';
 import ui from '../dashboard/Dashboard.module.css';
 import styles from './Editor.module.css';
 
@@ -9,6 +10,8 @@ export interface BasisOption {
   id: string;
   name: string;
   unit: 'g' | 'ml';
+  /** Nährwerte je g bzw. ml der fertigen Basis (Vorschau); null, wenn unvollständig */
+  nutrients?: FoodNutrients | null;
 }
 
 interface BasisRowsProps {

@@ -1,4 +1,5 @@
 import { cache } from 'react';
+import { basisNutrientsPerUnit, nutrientsOf, type FoodNutrients } from './nutritionPreview';
 import { readOnboarding } from './readOnboarding';
 import { getMenuSession, readSavedMenu } from './savedMenu';
 import type { CompletionSummary, OnboardingSnapshot } from './onboardingModel';
@@ -17,6 +18,8 @@ export interface RestaurantFood {
   name: string;
   supplier: string;
   basis: '100g' | '100ml' | null;
+  /** Werte je 100 g/ml für die Nährwertvorschau; null, wenn unvollständig */
+  nutrients: FoodNutrients | null;
 }
 
 export interface RestaurantData {
@@ -92,6 +95,8 @@ function toIngredients(lines: readonly { foodId: string; quantity: string; unit:
 function buildBasis(basis: BasisRecipeDraft, usedInDishes: number, foods: Map<string, Food>): Recipe {
   const ingredients = toIngredients(basis.ingredients, foods);
   const cookedWeight = basis.outputQuantity === null ? null : toNumber(basis.outputQuantity);
+  const nutrientsPerUnit = basisNutrientsPerUnit(ingredients, cookedWeight,
+    foodId => { const food = foods.get(foodId); return food ? nutrientsOf(food) : null; });
   return {
     slug: basisKey(basis.id),
     kind: 'basis',
@@ -102,6 +107,7 @@ function buildBasis(basis: BasisRecipeDraft, usedInDishes: number, foods: Map<st
     usedInDishes,
     cookedWeight,
     cookedUnit: basis.outputUnit,
+    nutrientsPerUnit,
     onMenu: false,
     missing: ingredients.length === 0 ? 'Zutaten fehlen' : cookedWeight === null ? 'Gekochtes Gewicht fehlt' : null,
   };
@@ -225,7 +231,7 @@ export const getRestaurantData = cache(async (): Promise<RestaurantData> => {
     dishes,
     bases,
     foods: foodList
-      .map(food => ({ id: food.id, name: food.name, supplier: supplierLabel(food), basis: food.basis }))
+      .map(food => ({ id: food.id, name: food.name, supplier: supplierLabel(food), basis: food.basis, nutrients: nutrientsOf(food) }))
       .sort((a, b) => a.name.localeCompare(b.name, 'de')),
     importedCount: menu.items.length,
     error: menu.error ?? onboarding.error,

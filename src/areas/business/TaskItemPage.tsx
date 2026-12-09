@@ -69,7 +69,8 @@ export async function TaskItemPage({ taskId, slug }: { taskId: string; slug: str
           weighing
           foods={foods}
           save={{ mode: 'dish', key: recipe.slug, href: '/business/aufgaben/gerichte-einrichten' }}
-          basisOptions={bases.map(basis => ({ id: basis.slug.slice('basis-'.length), name: basis.name, unit: basis.cookedUnit }))}
+          basisOptions={bases.map(basis => ({ id: basis.slug.slice('basis-'.length), name: basis.name, unit: basis.cookedUnit, nutrients: basis.nutrientsPerUnit }))}
+          published={recipe.published}
           secondary={recipe.nutrition ? { href: `/business/aufgaben/lmiv-freigabe/${recipe.slug}`, label: 'LMIV-Check öffnen' } : undefined}
         />
       </div>
