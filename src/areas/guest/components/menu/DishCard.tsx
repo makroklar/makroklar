@@ -5,10 +5,12 @@ import styles from './DishCard.module.css';
 
 export type DishCardProps = {
   name: string;
-  description: string;
-  /** Preis in Euro, z. B. 13.9 */
-  price: number;
-  image: StaticImageData | string;
+  /** Fehlt sie, bleibt der Platz frei, damit alle Karten gleich aufgebaut sind */
+  description?: string;
+  /** Preis in Euro, z. B. 13.9 – ohne Preis steht dort nichts */
+  price?: number | null;
+  /** Ohne Bild erscheint ein weißer Kreis mit „Kein Bild“ */
+  image?: StaticImageData | string;
   kcal: number;
   /** Nährwerte in Gramm */
   fat: number;
@@ -26,15 +28,23 @@ export function DishCard({ name, description, price, image, kcal, fat, protein, 
   const card = (
     <article className={styles.dishCard}>
       <div className={styles.imageWrapper}>
-        <Image className={styles.image} src={image} alt={name} fill sizes="117px" />
+        {image ? (
+          <Image className={styles.image} src={image} alt={name} fill sizes="117px" />
+        ) : (
+          <div className={styles.placeholder}>Kein Bild</div>
+        )}
       </div>
 
       <div className={styles.card}>
         <div className={styles.header}>
           <h3 className={styles.name}>{name}</h3>
-          <span className={styles.price}>{formatPrice(price)}</span>
+          {price != null && <span className={styles.price}>{formatPrice(price)}</span>}
         </div>
-        <p className={styles.description}>{description}</p>
+        {description ? (
+          <p className={styles.description}>{description}</p>
+        ) : (
+          <div className={styles.description} aria-hidden />
+        )}
 
         <FadeScroll as="ul" className={styles.nutrients} aria-label="Nährwerte">
           <li className={styles.chip}>{kcal} Kcal</li>

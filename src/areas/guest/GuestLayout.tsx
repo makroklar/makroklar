@@ -12,16 +12,22 @@ import { LastUpdated } from './components/layout/LastUpdated';
 import styles from './GuestLayout.module.css';
 import { GuestHistoryTracker } from './navigation/guestHistory';
 
-// Bis die Datenbank angebunden ist: Zeitpunkt des Builds, da die Seiten beim Deployment statisch erzeugt werden
-const lastUpdated = new Date();
+// Beispielseiten unter /guest: Zeitpunkt des Builds, da die Seiten beim Deployment statisch erzeugt werden
+const buildTime = new Date();
 
-// Layout der Gastansicht (Figma-Datei 2) – mobile-first, Inhalt kommt später
-export function GuestLayout({ children }: { children: ReactNode }) {
+type GuestLayoutProps = {
+  children: ReactNode;
+  /** null: Die Seite zeigt den Stand selbst an (echte Daten unter /restaurant) */
+  lastUpdated?: Date | null;
+};
+
+// Layout der Gastansicht (Figma-Datei 2) – mobile-first
+export function GuestLayout({ children, lastUpdated = buildTime }: GuestLayoutProps) {
   return (
     <div className={styles.layout} data-area="guest">
       <GuestHistoryTracker />
       {children}
-      <LastUpdated date={lastUpdated} />
+      {lastUpdated && <LastUpdated date={lastUpdated} />}
       <GuestFooter />
     </div>
   );
