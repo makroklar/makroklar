@@ -20,6 +20,7 @@ Stand: 09.12.2026. Aufgabe aus Issue #18, Abschnitt „Gastansicht“: Speisekar
 | Typen in `database.generated.ts`, Supabase-README, `TODO.md` | PR #35 | von Hand ergänzt |
 | Seite `/restaurant/<id>/<dish-id>` (Detailansicht) | PR #36, Branch `gastansicht-seite` | liest `get_guest_dish`, Foto (sonst weißer Kreis), neutraler FPE-Hinweis |
 | Seite `/restaurant/<id>` (Speisekarte) | PR #36, Branch `gastansicht-seite` | liest echte Daten, Foto (sonst weißer Kreis „Kein Bild“), ohne Beschreibung und Auslastung |
+| Foto-Upload im Editor (`PhotoField.tsx`, `data/saveDishPhotoAction.ts`, `data/dishPhoto.ts`) | PR #36, Branch `gastansicht-seite` | lädt aus dem Browser direkt nach `dish-photos`, speichert über `set_dish_photo`, löscht das alte Foto; Ersetzen und Löschen im Editor und in der LMIV-Freigabe |
 | Bild-Route `/restaurant/<id>/<dish-id>/foto/<datei>` | PR #36, Branch `gastansicht-seite` | liest ohne Anmeldung aus `dish-photos`; nur das aktuelle Foto veröffentlichter Gerichte, sonst 404. Feste Adresse statt signierter URL, damit `next/image` zwischenspeichert; `Cache-Control` 1 Stunde |
 
 Frontend-Dateien: `src/app/restaurant/`, `RestaurantMenuPage.tsx`, `RestaurantDishPage.tsx`, `data/readGuestMenu.ts`, `data/readGuestDish.ts`, `data/guestMenuModel.ts` (+ Test). Angepasst für echte Daten: `MenuView.tsx` (bekommt Gerichte als Props), `DishCard.tsx` (Bild, Preis, Beschreibung optional), `MenuHeader.tsx` (Auslastung optional), `GuestLayout.tsx` (`lastUpdated`), `MenuPage.tsx` (Beispieldaten jetzt hier). Für die Detailansicht optional gemacht, `/guest/dish` sieht unverändert aus: `DishHero` (Bild), `DishInfo` (Preis, Dauer, FPE-Zeitraum, „abgebildete“ Portion), `InjectionHintDialog` (Figma-Text nur mit Zeitraum), `CarbsBreakdown` (Einheit ml, fehlende Werte), `DishAllergens` (Zusatzstoffe, „keine Allergene angegeben“).
@@ -57,6 +58,7 @@ Vorschlag: #20 und #21 zuerst, dann `main` in `gastansicht-daten` holen und aufl
 
 1. FPE-Hinweis fachlich und rechtlich prüfen lassen.
 2. Beschreibung und Auslastung auf der Speisekarte anzeigen.
-3. Dashboard (eigener PR, mit Team abstimmen): Beschreibungsfeld, Auslastungskarte speichern. Foto-Upload im Editor liegt im Branch `gericht-fotos` (auf `gastansicht-daten`).
+3. Dashboard (eigener PR, mit Team abstimmen): Beschreibungsfeld, Auslastungskarte speichern.
+4. Beim Löschen eines Gerichts (kommt mit PR #20) vorher `removeDishPhotos` aufrufen, siehe `TODO.md`.
 
 Alle offenen Punkte stehen auch in `TODO.md`.
