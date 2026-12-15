@@ -90,7 +90,11 @@ export function DishInfo({
             type="button"
             className={`${styles.tile} ${styles.tileHighlight} ${styles.fpeButton}`}
             onClick={() => setHintOpen(true)}
-            aria-label={`${fpeFormat.format(fpe)} FPE – Hinweis fürs Insulinspritzen anzeigen`}
+            aria-label={
+              fpeHours
+                ? `${fpeFormat.format(fpe)} FPE – Hinweis fürs Insulinspritzen anzeigen`
+                : `${fpeFormat.format(fpe)} FPE – Erklärung anzeigen`
+            }
           >
             <span className={styles.tileValue}>{fpeFormat.format(fpe)}</span>
             <span className={styles.tileLabel}>FPE</span>
@@ -105,13 +109,7 @@ export function DishInfo({
         Alle Angaben stammen vom Restaurant und sind Richtwerte zur Orientierung. Portionsgrößen und Zubereitungszeiten können variieren.
       </p>
 
-      <InjectionHintDialog
-        open={hintOpen}
-        fpe={fpe}
-        hours={fpeHours}
-        referencePhoto={hasImage}
-        onConfirm={() => setHintOpen(false)}
-      />
+      <InjectionHintDialog open={hintOpen} fpe={fpe} hours={fpeHours} onConfirm={() => setHintOpen(false)} />
     </section>
   );
 }

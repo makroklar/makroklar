@@ -17,6 +17,7 @@ const carbsChip = (value: number | null) => (value == null ? '–' : `${gramForm
 
 // Kohlenhydrate je Zutat (Figma „Gastansicht“, Rectangle 5 in „Detailansicht“) – Titel steht in der Kopfzeile der Tabelle
 export function CarbsBreakdown({ ingredients }: { ingredients: CarbsIngredient[] }) {
+  const per100Label = ingredients.some((ingredient) => ingredient.unit === 'ml') ? 'Pro 100g/ml' : 'Pro 100g';
   return (
     <table className={styles.card}>
       <thead>
@@ -28,7 +29,7 @@ export function CarbsBreakdown({ ingredients }: { ingredients: CarbsIngredient[]
             Pro Portion
           </th>
           <th scope="col" className={`${styles.columnHead} ${styles.lastColumn}`}>
-            Pro 100g
+            {per100Label}
           </th>
         </tr>
       </thead>
