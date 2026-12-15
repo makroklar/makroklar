@@ -58,13 +58,15 @@ type Props = {
   code: string;
   title: string;
   lead: string;
+  /** Fehler-ID aus Next.js; findet den Fehler in den Server-Logs wieder, verrät nichts Internes */
+  digest?: string;
   /** Buttons/Links unter dem Text, siehe ErrorActions */
   children: ReactNode;
 };
 
 // Gemeinsame Fehlerseite (404, 500, …) im Stil der Startseite. Nutzt bewusst nur <a>,
 // weil sie auch in global-error.tsx ohne Router-Kontext laufen muss.
-export function ErrorPage({ code, title, lead, children }: Props) {
+export function ErrorPage({ code, title, lead, digest, children }: Props) {
   return (
     <main className={styles.page} data-area="landing">
       <a href="/" aria-label="makroklar – zur Startseite" className={styles.logo}>
@@ -75,6 +77,7 @@ export function ErrorPage({ code, title, lead, children }: Props) {
         <h1 className={styles.title}>{title}</h1>
         <p className={styles.lead}>{lead}</p>
         <div className={styles.actions}>{children}</div>
+        {digest && <p className={styles.digest}>Fehler-ID: {digest}</p>}
       </div>
 
       <div className={styles.digits} role="img" aria-label={code}>
