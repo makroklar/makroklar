@@ -15,9 +15,8 @@ Stand: Die Datenbank ist vorbereitet (Migration `20261209000100_add_guest_conten
 
 Stand: Die Datenbank liefert alles über `get_guest_menu` und `get_guest_dish` (Migration `20261209000200_create_guest_menu`, PR #35). Die Beispielseiten unter `/guest` bleiben mit Beispieldaten.
 
-- [ ] **Speisekarte** unter `/restaurant/<restaurant-id>` mit `get_guest_menu` (lokal auf Branch `gastansicht-daten` begonnen, noch nicht committet).
 - [ ] **Detailansicht** unter `/restaurant/<restaurant-id>/<dish-id>` mit `get_guest_dish`.
-- [ ] **Foto anzeigen:** `photoPath` aus `get_guest_menu` / `get_guest_dish` als signierte URL laden. Bis dahin steht ein Teller als Platzhalter.
+- [ ] **Foto anzeigen:** `photoPath` aus `get_guest_menu` / `get_guest_dish` als signierte URL laden. Bis dahin steht ein weißer Kreis mit „Kein Bild“.
 - [ ] **Beschreibung:** Feld im Gericht-Editor (`save_dish_description`), Anzeige auf der Speisekarte (`description` kommt schon mit).
 - [ ] **Beschreibung mit den übrigen Details speichern:** sobald `unternehmenansicht` in `main` ist, `description` in `dish_details` von `save_dashboard_dish` aufnehmen (neue Migration) und `save_dish_description` dann nicht mehr vom Editor aufrufen. Grund: `save_dish_details` blieb in PR #35 unverändert, weil `save_dashboard_dish` es mit fester Signatur aufruft. Bis dahin speichert der Editor Rezept und Beschreibung in zwei Aufrufen, also nicht in einer Transaktion. Vorher mit Hozan abstimmen, es ist seine Funktion.
 - [ ] **Auslastung:** `OccupancyCard.tsx` speichert über `set_restaurant_occupancy` und liest den Stand beim Laden. Die Speisekarte zeigt `occupancy` aus `get_guest_menu`.

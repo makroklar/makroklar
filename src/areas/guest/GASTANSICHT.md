@@ -18,7 +18,7 @@ Stand: 09.12.2026. Aufgabe aus Issue #18, Abschnitt „Gastansicht“: Speisekar
 | Migration `20261209000200_create_guest_menu.sql` | PR #35 | `get_guest_menu`, `get_guest_dish` für `anon` |
 | Prüfskripte `checks/guest_content.sql`, `checks/guest_menu.sql` | PR #35 | laufen mit allen anderen in Postgres 17 durch |
 | Typen in `database.generated.ts`, Supabase-README, `TODO.md` | PR #35 | von Hand ergänzt |
-| Seite `/restaurant/<id>` (Speisekarte) | Branch `gastansicht-seite` (ohne PR) | liest echte Daten, Teller als Foto-Platzhalter, ohne Beschreibung und Auslastung |
+| Seite `/restaurant/<id>` (Speisekarte) | PR #36, Branch `gastansicht-seite` | liest echte Daten, weißer Kreis „Kein Bild“ statt Foto, ohne Beschreibung und Auslastung |
 
 Frontend-Dateien der Speisekarte: `src/app/restaurant/`, `RestaurantMenuPage.tsx`, `data/readGuestMenu.ts`, `data/guestMenuModel.ts` (+ Test). Angepasst für echte Daten: `MenuView.tsx` (bekommt Gerichte als Props), `DishCard.tsx` (Bild, Preis, Beschreibung optional), `MenuHeader.tsx` (Auslastung optional), `GuestLayout.tsx` (`lastUpdated`), `MenuPage.tsx` (Beispieldaten jetzt hier).
 
