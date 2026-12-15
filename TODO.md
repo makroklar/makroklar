@@ -4,10 +4,11 @@ Offene Punkte, die noch nicht erledigt sind. Erledigtes einfach löschen.
 
 ## Fotos von Gerichten
 
-Stand: Die Datenbank ist vorbereitet (Migration `20261209000100_add_guest_content`): Spalte `dishes.photo_path`, `set_dish_photo` und Storage-Policies für `dish-photos` (Pfad `<restaurant_id>/<dish_id>/<datei>.webp`). Der Foto-Editor (`src/areas/business/components/editor/PhotoField.tsx`, `PhotoCropDialog.tsx`) lädt aber noch nichts hoch, das Foto ist nach dem Neuladen weg.
+Stand: Die Datenbank ist vorbereitet (Migration `20261209000100_add_guest_content`): Spalte `dishes.photo_path`, `set_dish_photo` und Storage-Policies für `dish-photos` (Pfad `<restaurant_id>/<dish_id>/<datei>.webp`). Bucket begrenzt Größe (5 MB) und Format (JPEG, WebP, PNG) seit `20261124000100`. Für gespeicherte Gerichte lädt der Foto-Editor (`PhotoField.tsx`) das Foto jetzt hoch; bei neuen Gerichten (vor dem ersten Speichern) und bei Basen bleibt es wie bisher nur im Browser.
 
-- [ ] **Upload bauen:** fertiges Foto nach „Übernehmen“ nach `dish-photos` hochladen (neuer Dateiname je Upload), dann `set_dish_photo` aufrufen und die zurückgegebene alte Datei löschen. Beim Öffnen des Editors das gespeicherte Foto anzeigen.
-- [ ] **Gericht löschen:** die Fotos des Gerichts im Bucket mit entfernen (sonst bleiben verwaiste Dateien).
+- [x] **Upload bauen:** Nach „Übernehmen“ lädt der Browser das Foto direkt nach `dish-photos` (neuer Dateiname je Upload), `saveDishPhoto` ruft `set_dish_photo` auf und löscht die alte Datei. Ersetzen und Löschen im Editor und in der LMIV-Freigabe; das gespeicherte Foto wird beim Öffnen angezeigt.
+- [ ] **Gericht löschen:** `removeDishPhotos(supabase, restaurantId, dishId)` aus `data/dishPhoto.ts` aufrufen, **bevor** `delete_restaurant_dish` läuft (danach erlauben die Storage-Policies das Löschen nicht mehr). Das Löschen von Gerichten kommt mit PR #20 (`deleteDishAction.ts`); dort einbauen, sobald beide gemergt sind.
+- [ ] **Foto bei neuen Gerichten:** erst nach dem ersten Speichern möglich; ggf. Hinweis im Editor oder Upload direkt nach dem Speichern.
 - [ ] **Kategorie und Zubereitungszeit speichern:** werden im Gericht-Editor angezeigt, aber noch nicht gesichert.
 - [ ] **Datenschutzerklärung:** solange Modell und Laufzeit von Hugging Face und jsDelivr kommen, dort erwähnen.
 
