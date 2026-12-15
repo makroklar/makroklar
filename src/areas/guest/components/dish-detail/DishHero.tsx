@@ -15,7 +15,11 @@ export function DishHero({ name, image }: DishHeroProps) {
       <div className={styles.imageArea}>
         <div className={styles.imageWrapper}>
           {image ? (
-            <Image className={styles.image} src={image} alt={name} width={1635} height={2000} sizes="310px" priority />
+            // Fotos aus dem Dashboard (Adresse als Text) haben das Format des Zuschnitts im Editor (1,1 : 1)
+            // und keinen durchsichtigen Überstand wie die Figma-Pizza, sitzen also nicht höher
+            typeof image === 'string'
+              ? <Image className={`${styles.image} ${styles.photo}`} src={image} alt={name} width={1100} height={1000} sizes="310px" priority />
+              : <Image className={styles.image} src={image} alt={name} width={1635} height={2000} sizes="310px" priority />
           ) : (
             <div className={styles.placeholder}>Kein Bild</div>
           )}

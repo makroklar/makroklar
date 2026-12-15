@@ -41,3 +41,14 @@ test('prep time only when set', () => {
   assert.equal(formatPrepTime(null), null);
   assert.equal(formatPrepTime(0), null);
 });
+
+test('photo paths become stable guest photo URLs, anything else none', async () => {
+  const { guestPhotoUrl } = await import('./guestMenuModel.ts');
+  const restaurant = '11111111-1111-4111-8111-111111111111';
+  const dish = '22222222-2222-4222-8222-222222222222';
+  assert.equal(guestPhotoUrl(`${restaurant}/${dish}/abc-123.webp`), `/restaurant/${restaurant}/${dish}/foto/abc-123.webp`);
+  assert.equal(guestPhotoUrl(null), undefined);
+  assert.equal(guestPhotoUrl(`${restaurant}/${dish}/bild.gif`), undefined);
+  assert.equal(guestPhotoUrl(`${restaurant}/${dish}/a/b.webp`), undefined);
+  assert.equal(guestPhotoUrl(`${restaurant}/kein-gericht/a.webp`), undefined);
+});

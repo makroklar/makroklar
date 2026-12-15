@@ -1,12 +1,12 @@
 import { notFound } from 'next/navigation';
 import { LogoHeader } from './components/layout/LogoHeader';
 import { LastUpdated } from './components/layout/LastUpdated';
-import { categoryLabel, menuCategories, roundNutrient } from './data/guestMenuModel';
+import { categoryLabel, guestPhotoUrl, menuCategories, roundNutrient } from './data/guestMenuModel';
 import { readGuestMenu } from './data/readGuestMenu';
 import { MenuView, type MenuViewDish } from './MenuView';
 
 // Echte Speisekarte unter /restaurant/<restaurant-id>: nur veröffentlichte Gerichte.
-// Noch ohne Foto (Platzhalter), Beschreibung, „beliebt.“ und Auslastung – siehe TODO.md
+// Noch ohne Beschreibung, „beliebt.“ und Auslastung – siehe TODO.md
 export async function RestaurantMenuPage({ restaurantId }: { restaurantId: string }) {
   const menu = await readGuestMenu(restaurantId);
   if (!menu) notFound();
@@ -15,6 +15,7 @@ export async function RestaurantMenuPage({ restaurantId }: { restaurantId: strin
     id: dish.id,
     name: dish.name,
     price: dish.price,
+    image: guestPhotoUrl(dish.photoPath),
     kcal: roundNutrient(dish.kcal),
     fat: roundNutrient(dish.fat),
     protein: roundNutrient(dish.protein),

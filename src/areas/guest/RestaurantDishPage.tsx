@@ -11,6 +11,7 @@ import {
   allergenLabels,
   fatProteinUnits,
   formatPrepTime,
+  guestPhotoUrl,
   roundNutrient,
 } from './data/guestMenuModel';
 import { readGuestDish } from './data/readGuestDish';
@@ -19,18 +20,19 @@ import styles from './DishDetailPage.module.css';
 type Props = { restaurantId: string; dishId: string };
 
 // Echte Detailansicht unter /restaurant/<restaurant-id>/<dish-id>: nur veröffentlichte Gerichte.
-// Noch ohne Foto (weißer Kreis) – siehe TODO.md. Der FPE-Hinweis bleibt bewusst neutral:
+// Ohne Foto erscheint ein weißer Kreis. Der FPE-Hinweis bleibt bewusst neutral:
 // kein Zeitraum, keine Dosierungsempfehlung.
 export async function RestaurantDishPage({ restaurantId, dishId }: Props) {
   const dish = await readGuestDish(restaurantId, dishId);
   if (!dish) notFound();
+  const image = guestPhotoUrl(dish.photoPath);
 
   return (
     <>
       <LogoHeader closeHref={`/restaurant/${dish.restaurant.id}`} />
       <main className={styles.page}>
         <div className={styles.hero}>
-          <DishHero name={dish.name} />
+          <DishHero name={dish.name} image={image} />
         </div>
 
         <div className={styles.info}>
@@ -45,7 +47,7 @@ export async function RestaurantDishPage({ restaurantId, dishId }: Props) {
             protein={roundNutrient(dish.protein)}
             carbs={roundNutrient(dish.carbs)}
             fpe={fatProteinUnits(dish.fat, dish.protein)}
-            hasImage={false}
+            hasImage={image !== undefined}
           />
         </div>
 
