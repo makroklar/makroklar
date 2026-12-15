@@ -1,6 +1,9 @@
 -- Run as postgres on a disposable database after 20261209000200.
 -- Synthetic fixtures only. Checks description, photo (incl. storage policies) and occupancy.
 begin;
+-- Echtes Supabase blockiert direktes Löschen in storage.objects (sonst nur über die Storage-API).
+-- Für den Test der Lösch-Regeln in dieser Transaktion erlauben; der lokale Storage-Ersatz ignoriert das.
+select set_config('storage.allow_delete_query','true',true);
 insert into auth.users(id,email) values
   ('6c0e0000-0000-4000-8000-000000000001','content-owner@example.invalid'),
   ('6c0e0000-0000-4000-8000-000000000002','content-other@example.invalid');
