@@ -1,7 +1,7 @@
 -- Läuft nach 20261209000100 (Beschreibung, Foto, Auslastung).
 --
 -- Gastansicht: Lesezugriff für Gäste (nicht eingeloggt, Rolle anon).
--- Links: /guest/<restaurant-id>/<dish-id> mit den UUIDs aus restaurants und dishes.
+-- Links: /restaurant/<restaurant-id>/<dish-id> mit den UUIDs aus restaurants und dishes.
 --
 -- Lesen: nur über get_guest_menu und get_guest_dish. Gäste bekommen nur veröffentlichte Gerichte mit
 -- vollständigen Nährwerten und nur die Felder, die auf der Speisekarte stehen. Wer freigegeben hat,
