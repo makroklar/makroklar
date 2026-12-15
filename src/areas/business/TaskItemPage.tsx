@@ -11,7 +11,7 @@ import { getRecipe, getRestaurantData, getTask } from './data/restaurantData';
 import ui from './components/dashboard/Dashboard.module.css';
 
 // Einzelner Eintrag einer Aufgabe, z. B. /business/aufgaben/basis-abwiegen/tomatensosse
-export async function TaskItemPage({ taskId, slug }: { taskId: string; slug: string }) {
+export async function TaskItemPage({ taskId, slug, photoFailed = false }: { taskId: string; slug: string; photoFailed?: boolean }) {
   const [task, recipe, { foods, bases, statusError }] = await Promise.all([getTask(taskId), getRecipe(slug), getRestaurantData()]);
   if (!task || !recipe) notFound();
 
@@ -64,6 +64,9 @@ export async function TaskItemPage({ taskId, slug }: { taskId: string; slug: str
     return (
       <div className={ui.page}>
         <PageHeader back={back} title={`${recipe.name} einrichten`} subtitle="Zutaten und Mengen für eine Portion eintragen." />
+        {photoFailed && (
+          <p className={ui.notice} role="alert">Das Gericht ist gespeichert, das Foto aber nicht. Bitte füge es hier erneut hinzu.</p>
+        )}
         <RecipeEditor
           kind="dish"
           initial={editorValues}

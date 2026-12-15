@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { getMenuSession } from './savedMenu';
+import { getRecipe } from './restaurantData';
 import { DISH_PHOTO_BUCKET } from './dishPhoto';
 import { isDishPhotoPath } from './dishPhotoModel';
 
@@ -49,5 +50,20 @@ export async function saveDishPhoto(value: unknown): Promise<DishPhotoResult> {
     return { status: 'saved' };
   } catch {
     return { status: 'error', message: 'Das Foto konnte nicht gespeichert werden. Bitte versuche es erneut.' };
+  }
+}
+
+/**
+ * Restaurant und Zeile in dishes zu einem Gericht-Schlüssel (z. B. „manual-<id>“), etwa direkt nach dem
+ * ersten Speichern eines neuen Gerichts. null, wenn es das Gericht (noch) nicht gibt.
+ */
+export async function getDishPhotoTarget(key: unknown): Promise<{ restaurantId: string; dishId: string } | null> {
+  if (typeof key !== 'string' || key === '' || key.length > 200) return null;
+  try {
+    const [session, recipe] = await Promise.all([getMenuSession(), getRecipe(key)]);
+    if (!session.restaurantId || session.error || recipe?.kind !== 'dish' || !recipe.dishId) return null;
+    return { restaurantId: session.restaurantId, dishId: recipe.dishId };
+  } catch {
+    return null;
   }
 }

@@ -9,9 +9,11 @@ import { BASIS_CATEGORIES, DISH_CATEGORIES, guessDishCategory, type BasisUse, ty
 import type { DishPhoto } from '../../data/dishPhotoModel';
 import type { RestaurantFood } from '../../data/restaurantData';
 import { saveBasis, saveDish } from '../../data/saveDashboardAction';
+import { getDishPhotoTarget } from '../../data/saveDishPhotoAction';
 import { BasisRows, type BasisOption } from './BasisRows';
 import { IngredientRows } from './IngredientRows';
 import { PhotoField } from './PhotoField';
+import { uploadDishPhoto } from './uploadDishPhoto';
 import ui from '../dashboard/Dashboard.module.css';
 import styles from './Editor.module.css';
 
@@ -83,6 +85,8 @@ export function RecipeEditor({ kind, initial, ingredientsTitle, ingredientsHint,
   const [prep, setPrep] = useState(initial.prepMinutes?.toString() ?? '');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Neues Gericht: Foto erst nach dem ersten Speichern hochladen, dann gibt es die Zeile in dishes
+  const [pendingPhoto, setPendingPhoto] = useState<Blob | null>(null);
 
   const real = save.mode !== 'preview';
   const isNew = save.mode === 'newDish' || save.mode === 'newBasis';
@@ -131,6 +135,17 @@ export function RecipeEditor({ kind, initial, ingredientsTitle, ingredientsHint,
             ? { key: save.key, lines, bases: basisLines, newFoods }
             : { newDish: { name: name.trim(), price: priceValue === undefined ? null : Math.round(priceValue * 100) / 100 }, lines, bases: basisLines, newFoods });
       if (result.status === 'error') { setError(result.message); return; }
+      if (save.mode === 'newDish' && pendingPhoto) {
+        const target = await getDishPhotoTarget(result.key);
+        const photoError = target ? await uploadDishPhoto(target, pendingPhoto) : 'Das Gericht wurde nicht gefunden.';
+        if (photoError) {
+          // Gericht ist gespeichert: nicht noch einmal speichern lassen (das legte es doppelt an),
+          // sondern zum gespeicherten Gericht, wo das Foto erneut hinzugefügt werden kann
+          router.push(`/business/aufgaben/gerichte-einrichten/${result.key}?foto=fehler`);
+          router.refresh();
+          return;
+        }
+      }
       router.push(save.href);
       router.refresh();
     } catch {
@@ -220,7 +235,11 @@ export function RecipeEditor({ kind, initial, ingredientsTitle, ingredientsHint,
         </div>
 
         <div className={styles.sideColumn}>
-          <PhotoField caption={kind === 'dish' ? 'Referenzfoto für den Gast hinzufügen' : 'Referenzfoto hinzufügen'} dish={photo} />
+          <PhotoField
+            caption={kind === 'dish' ? 'Referenzfoto für den Gast hinzufügen' : 'Referenzfoto hinzufügen'}
+            dish={photo}
+            onPending={save.mode === 'newDish' ? setPendingPhoto : undefined}
+          />
 
           <section className={`${ui.card} ${ui.cardBordered} ${styles.category}`}>
             <label className={styles.categoryLabel} htmlFor="recipe-category">Kategorie</label>

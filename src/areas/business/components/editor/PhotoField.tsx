@@ -4,9 +4,9 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { Camera, ImagePlus, SquarePen, Trash2 } from 'lucide-react';
 import { PhotoCropDialog, type CropState, type Stroke } from './PhotoCropDialog';
 import { backgroundRemovalDevice, removeBackground, type Device, type RemovalStatus } from './removeBackground';
-import { createClient } from '@/shared/supabase/client';
-import { newDishPhotoPath, type DishPhoto } from '../../data/dishPhotoModel';
+import type { DishPhoto } from '../../data/dishPhotoModel';
 import { saveDishPhoto } from '../../data/saveDishPhotoAction';
+import { uploadDishPhoto } from './uploadDishPhoto';
 import ui from '../dashboard/Dashboard.module.css';
 import styles from './Editor.module.css';
 
@@ -33,9 +33,15 @@ const TRANSPARENT_TYPES = ['image/png', 'image/webp', 'image/gif', 'image/svg+xm
  * Foto-Auswahl mit Zuschneiden und Löschen.
  * Mit `dish` (Gericht hat eine Zeile in dishes) wird das zugeschnittene Foto direkt in den Bucket
  * dish-photos hochgeladen und am Gericht gespeichert; Löschen entfernt es dort wieder.
- * Ohne `dish` (neues Gericht, Basis) bleibt das Bild wie bisher nur im Browser.
+ * Ohne `dish` (neues Gericht, Basis) bleibt das Bild im Browser; `onPending` meldet das fertige Foto,
+ * damit z. B. der Editor es nach dem ersten Speichern hochladen kann.
  */
-export function PhotoField({ caption, dish }: { caption: string; dish?: DishPhoto | null }) {
+export function PhotoField({ caption, dish, onPending }: {
+  caption: string;
+  dish?: DishPhoto | null;
+  /** Nur ohne `dish`: zugeschnittenes Foto (oder null nach dem Löschen) */
+  onPending?: (blob: Blob | null) => void;
+}) {
   const id = useId();
   const inputRef = useRef<HTMLInputElement>(null);
   const [photo, setPhoto] = useState<Photo | null>(null);
@@ -165,25 +171,13 @@ export function PhotoField({ caption, dish }: { caption: string; dish?: DishPhot
 
   // Zugeschnittenes Foto hochladen und am Gericht speichern. Das alte Foto löscht der Server.
   async function upload(blob: Blob) {
-    if (!dish) return;
-    const path = newDishPhotoPath(dish.restaurantId, dish.dishId, blob.type, crypto.randomUUID());
-    if (!path) { setSaveError('Dieses Bildformat kann nicht gespeichert werden. Bitte ein JPG oder PNG verwenden.'); return; }
+    if (!dish) { onPending?.(blob); return; }
     setBusy(true);
     setSaveError(null);
-    try {
-      // Direkt aus dem Browser: Server Actions nehmen nur kleine Anfragen an.
-      // Größe (5 MB) und Format prüft der Bucket zusätzlich selbst.
-      const uploaded = await createClient().storage.from('dish-photos')
-        .upload(path, blob, { contentType: blob.type, upsert: false });
-      if (uploaded.error) { setSaveError('Das Foto konnte nicht hochgeladen werden. Bitte versuche es erneut.'); return; }
-      const result = await saveDishPhoto({ dishId: dish.dishId, path });
-      if (result.status === 'error') { setSaveError(result.message); return; }
-      setStored(null);
-    } catch {
-      setSaveError('Das Foto konnte nicht gespeichert werden. Bitte versuche es erneut.');
-    } finally {
-      setBusy(false);
-    }
+    const error = await uploadDishPhoto(dish, blob);
+    setBusy(false);
+    if (error) { setSaveError(error); return; }
+    setStored(null);
   }
 
   async function remove() {
@@ -203,6 +197,7 @@ export function PhotoField({ caption, dish }: { caption: string; dish?: DishPhot
     release(photo);
     setPhoto(null);
     setStored(null);
+    if (!dish) onPending?.(null);
     if (inputRef.current) inputRef.current.value = '';
   }
 
@@ -296,9 +291,10 @@ export function PhotoField({ caption, dish }: { caption: string; dish?: DishPhot
           setCropping(false);
           // Gespeichert wird erst der Zuschnitt: ein neu gewähltes, nie übernommenes Bild verwerfen,
           // statt eine Vorschau zu zeigen, die nicht gespeichert ist
-          if (dish && photo && photo.crop === null) {
+          if ((dish || onPending) && photo && photo.crop === null) {
             release(photo);
             setPhoto(null);
+            if (!dish) onPending?.(null);
             if (inputRef.current) inputRef.current.value = '';
           }
         }}
