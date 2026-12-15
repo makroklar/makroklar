@@ -46,3 +46,77 @@ export function menuCategories(dishes: Pick<GuestMenuDish, 'category'>[]): strin
 
 /** Nährwerte auf ganze Zahlen, wie sie auf der Karte stehen */
 export const roundNutrient = (value: number) => Math.round(value);
+
+// ---- Detailansicht (get_guest_dish) ------------------------------------------------------------
+
+export type GuestDishIngredient = {
+  name: string;
+  /** Menge pro Portion */
+  amount: number;
+  unit: 'g' | 'ml';
+  /** Kohlenhydrate in Gramm; null, wenn die Datenbank für die Zeile keinen Wert hat */
+  carbs: number | null;
+  carbsPer100: number | null;
+};
+
+export type GuestDish = {
+  restaurant: { id: string; name: string };
+  id: string;
+  name: string;
+  description: string | null;
+  photoPath: string | null;
+  category: string | null;
+  price: number | null;
+  prepMinutes: number | null;
+  kcal: number;
+  protein: number;
+  fat: number;
+  carbs: number;
+  allergens: string[];
+  additives: string[];
+  updatedAt: string | null;
+  /** Nach Kohlenhydraten absteigend sortiert; Basen als eine Zeile */
+  ingredients: GuestDishIngredient[];
+};
+
+/**
+ * Fett-Protein-Einheiten wie im Dashboard: 1 FPE = 100 kcal aus Fett und Protein, eine Nachkommastelle.
+ * Nur der Rechenwert, bewusst ohne Zeitraum oder Dosierungsempfehlung.
+ */
+export const fatProteinUnits = (fat: number, protein: number) => Number(((fat * 9 + protein * 4) / 100).toFixed(1));
+
+/** Die 14 Hauptallergene nach LMIV Anhang II, gleiche Codes und Texte wie im Dashboard (dashboardModel.ts) */
+const ALLERGEN_LABELS: Record<string, string> = {
+  gluten: 'Glutenhaltiges Getreide',
+  crustaceans: 'Krebstiere',
+  eggs: 'Eier',
+  fish: 'Fisch',
+  peanuts: 'Erdnüsse',
+  soy: 'Soja',
+  milk: 'Milch / Laktose',
+  nuts: 'Schalenfrüchte (Nüsse)',
+  celery: 'Sellerie',
+  mustard: 'Senf',
+  sesame: 'Sesam',
+  sulphites: 'Schwefeldioxid/Sulfite',
+  lupin: 'Lupinen',
+  molluscs: 'Weichtiere',
+};
+
+/** Kennzeichnungspflichtige Zusatzstoffe, wie im Dashboard */
+const ADDITIVE_LABELS: Record<string, string> = {
+  colourings: 'Farbstoffe',
+  flavour_enhancers: 'Geschmacksverstärker',
+  preservatives: 'Konservierungsstoffe',
+  sweeteners: 'Süßungsmittel',
+  antioxidants: 'Antioxidationsmittel',
+  phosphate: 'Phosphat',
+};
+
+// Unbekannte Codes lieber roh anzeigen als verschweigen
+const labels = (codes: string[], known: Record<string, string>) => codes.map((code) => known[code] ?? code);
+export const allergenLabels = (codes: string[]) => labels(codes, ALLERGEN_LABELS);
+export const additiveLabels = (codes: string[]) => labels(codes, ADDITIVE_LABELS);
+
+/** Zubereitungszeit aus dem Dashboard, z. B. „ca. 20 Min.“; ohne Angabe null */
+export const formatPrepTime = (minutes: number | null) => (minutes != null && minutes > 0 ? `ca. ${minutes} Min.` : null);

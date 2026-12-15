@@ -3,7 +3,8 @@ import styles from './DishHero.module.css';
 
 type DishHeroProps = {
   name: string;
-  image: StaticImageData | string;
+  /** Ohne Bild erscheint ein weißer Kreis mit „Kein Bild“, wie in der Speisekarte */
+  image?: StaticImageData | string;
 };
 
 // Bildbereich oben in der Detailansicht eines Gerichts (Figma „Gastansicht“, Frame „Detailansicht“, Bild 25:516).
@@ -13,11 +14,16 @@ export function DishHero({ name, image }: DishHeroProps) {
     <div className={styles.hero}>
       <div className={styles.imageArea}>
         <div className={styles.imageWrapper}>
-          <Image className={styles.image} src={image} alt={name} width={1635} height={2000} sizes="310px" priority />
+          {image ? (
+            <Image className={styles.image} src={image} alt={name} width={1635} height={2000} sizes="310px" priority />
+          ) : (
+            <div className={styles.placeholder}>Kein Bild</div>
+          )}
         </div>
       </div>
 
-      <p className={styles.hint}>Die abgebildete Portion dient als Vergleichswert für die Nährwerte.</p>
+      {/* Ohne Foto gibt es keine abgebildete Portion, auf die sich der Hinweis beziehen könnte */}
+      {image && <p className={styles.hint}>Die abgebildete Portion dient als Vergleichswert für die Nährwerte.</p>}
     </div>
   );
 }

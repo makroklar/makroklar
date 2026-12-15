@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-const { categoryLabel, isUuid, menuCategories, roundNutrient } = await import('./guestMenuModel.ts');
+const { additiveLabels, allergenLabels, categoryLabel, fatProteinUnits, formatPrepTime, isUuid, menuCategories, roundNutrient } =
+  await import('./guestMenuModel.ts');
 
 test('categories follow the fixed tab order, only used ones, uncategorised last', () => {
   const dishes = [{ category: 'Dessert' }, { category: null }, { category: 'Vorspeise' }, { category: 'Dessert' }];
@@ -22,4 +23,21 @@ test('only UUIDs reach the database', () => {
 test('nutrients are shown as whole numbers', () => {
   assert.equal(roundNutrient(64.4), 64);
   assert.equal(roundNutrient(133.5), 134);
+});
+
+test('FPE like the dashboard: 100 kcal from fat and protein, one decimal', () => {
+  assert.equal(fatProteinUnits(28, 39), 4.1); // 28*9 + 39*4 = 408 kcal
+  assert.equal(fatProteinUnits(0, 0), 0);
+});
+
+test('allergen and additive codes become labels, unknown codes stay visible', () => {
+  assert.deepEqual(allergenLabels(['gluten', 'milk']), ['Glutenhaltiges Getreide', 'Milch / Laktose']);
+  assert.deepEqual(additiveLabels(['sweeteners', 'neu']), ['Süßungsmittel', 'neu']);
+  assert.deepEqual(allergenLabels([]), []);
+});
+
+test('prep time only when set', () => {
+  assert.equal(formatPrepTime(20), 'ca. 20 Min.');
+  assert.equal(formatPrepTime(null), null);
+  assert.equal(formatPrepTime(0), null);
 });

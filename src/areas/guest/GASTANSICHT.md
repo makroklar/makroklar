@@ -18,9 +18,12 @@ Stand: 09.12.2026. Aufgabe aus Issue #18, Abschnitt „Gastansicht“: Speisekar
 | Migration `20261209000200_create_guest_menu.sql` | PR #35 | `get_guest_menu`, `get_guest_dish` für `anon` |
 | Prüfskripte `checks/guest_content.sql`, `checks/guest_menu.sql` | PR #35 | laufen mit allen anderen in Postgres 17 durch |
 | Typen in `database.generated.ts`, Supabase-README, `TODO.md` | PR #35 | von Hand ergänzt |
+| Seite `/restaurant/<id>/<dish-id>` (Detailansicht) | PR #36, Branch `gastansicht-seite` | liest `get_guest_dish`, weißer Kreis statt Foto, neutraler FPE-Hinweis |
 | Seite `/restaurant/<id>` (Speisekarte) | PR #36, Branch `gastansicht-seite` | liest echte Daten, weißer Kreis „Kein Bild“ statt Foto, ohne Beschreibung und Auslastung |
 
-Frontend-Dateien der Speisekarte: `src/app/restaurant/`, `RestaurantMenuPage.tsx`, `data/readGuestMenu.ts`, `data/guestMenuModel.ts` (+ Test). Angepasst für echte Daten: `MenuView.tsx` (bekommt Gerichte als Props), `DishCard.tsx` (Bild, Preis, Beschreibung optional), `MenuHeader.tsx` (Auslastung optional), `GuestLayout.tsx` (`lastUpdated`), `MenuPage.tsx` (Beispieldaten jetzt hier).
+Frontend-Dateien: `src/app/restaurant/`, `RestaurantMenuPage.tsx`, `RestaurantDishPage.tsx`, `data/readGuestMenu.ts`, `data/readGuestDish.ts`, `data/guestMenuModel.ts` (+ Test). Angepasst für echte Daten: `MenuView.tsx` (bekommt Gerichte als Props), `DishCard.tsx` (Bild, Preis, Beschreibung optional), `MenuHeader.tsx` (Auslastung optional), `GuestLayout.tsx` (`lastUpdated`), `MenuPage.tsx` (Beispieldaten jetzt hier). Für die Detailansicht optional gemacht, `/guest/dish` sieht unverändert aus: `DishHero` (Bild), `DishInfo` (Preis, Dauer, FPE-Zeitraum, „abgebildete“ Portion), `InjectionHintDialog` (Zeitraum, Foto-Satz), `CarbsBreakdown` (Einheit ml, fehlende Werte), `DishAllergens` (Zusatzstoffe, „keine Allergene angegeben“).
+
+**FPE-Hinweis bei echten Gerichten:** nur die FPE-Zahl (Formel wie im Dashboard: (Fett × 9 + Protein × 4) / 100) und ein neutraler Text: Fett und Protein können den BZ später noch ansteigen lassen, die Werte sind Richtwerte des Restaurants und ersetzen keine Beratung durch das Diabetes-Team. Bewusst weggelassen: Zeitraum in Stunden, „Überlege, deine Insulindosis aufzuteilen“ und ohne Foto der Abgleich mit dem Referenzfoto.
 
 ## Datenbank in Kürze
 
@@ -51,10 +54,9 @@ Vorschlag: #20 und #21 zuerst, dann `main` in `gastansicht-daten` holen und aufl
 
 ## Nächste Schritte
 
-1. Speisekarte (`gastansicht-seite`) lokal mit echten Daten testen.
-2. Detailansicht `/restaurant/<id>/<dish-id>` mit `get_guest_dish` (Komponenten aus `components/dish-detail/` wiederverwenden; FPE aus Fett und Protein berechnen).
-3. Foto anzeigen: `photoPath` serverseitig als signierte URL laden, Supabase-Host in `next.config` für `next/image` freigeben.
-4. Beschreibung und Auslastung auf der Speisekarte anzeigen.
-5. Dashboard (eigener PR, mit Team abstimmen): Foto-Upload im Editor, Beschreibungsfeld, Auslastungskarte speichern.
+1. FPE-Hinweis fachlich und rechtlich prüfen lassen.
+2. Foto anzeigen: `photoPath` serverseitig als signierte URL laden, Supabase-Host in `next.config` für `next/image` freigeben.
+3. Beschreibung und Auslastung auf der Speisekarte anzeigen.
+4. Dashboard (eigener PR, mit Team abstimmen): Foto-Upload im Editor, Beschreibungsfeld, Auslastungskarte speichern.
 
 Alle offenen Punkte stehen auch in `TODO.md`.
