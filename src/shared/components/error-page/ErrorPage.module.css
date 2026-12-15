@@ -1,0 +1,174 @@
+/* Maße und Typografie wie der Hero der Startseite */
+.page {
+  position: relative;
+  min-height: 100vh;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  align-items: center;
+  gap: 48px;
+  padding: 96px max(clamp(16px, 6vw, 112px), calc((100% - 1440px) / 2 + 112px)) 56px;
+  background: var(--color-background);
+  color: var(--color-text);
+}
+
+.logo {
+  position: absolute;
+  top: 32px;
+  left: max(clamp(16px, 6vw, 112px), calc((100% - 1440px) / 2 + 112px));
+  width: 150px;
+  line-height: 0;
+}
+
+.logo img {
+  width: 100%;
+  height: auto;
+}
+
+.text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 24px;
+  max-width: 590px;
+}
+
+.title {
+  margin: 0;
+  font-size: 40px;
+  line-height: 48px;
+  font-weight: var(--font-weight-bold);
+  color: var(--color-primary);
+}
+
+.lead {
+  margin: 0;
+  max-width: 550px;
+  font-size: 18px;
+  line-height: 28px;
+  color: #000;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px 24px;
+}
+
+.digest {
+  margin: 0;
+  font-size: 13px;
+  color: var(--color-text);
+  opacity: 0.6;
+}
+
+.secondary {
+  color: var(--color-primary);
+  font-size: 16px;
+  font-weight: var(--font-weight-bold);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.primary {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 22px;
+  border-radius: 14px;
+  background: var(--color-primary);
+  color: var(--color-accent);
+  font-size: 16px;
+  font-weight: var(--font-weight-bold);
+  font-family: inherit;
+  text-decoration: none;
+  border: 0;
+  cursor: pointer;
+  transition:
+    transform 0.2s,
+    box-shadow 0.2s;
+}
+
+.primary:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-sm);
+}
+
+.primary:hover .arrow {
+  transform: translateX(4px);
+}
+
+.primary:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.arrow {
+  width: 20px;
+  height: 20px;
+  transition: transform 0.2s;
+}
+
+/* Große 404 am rechten Rand, die Null ist der Kompass */
+.digits {
+  justify-self: end;
+  display: flex;
+  align-items: center;
+  gap: 0.02em;
+  font-size: clamp(6rem, 15vw, 16rem);
+  font-weight: 900;
+  line-height: 1;
+  color: var(--color-primary);
+}
+
+.compass {
+  width: 1.05em;
+  height: 1.05em;
+  overflow: visible;
+  /* optisch auf der Grundlinie der Vieren, die lange Nadel zieht sonst nach oben */
+  transform: translateY(0.08em);
+}
+
+.needle {
+  transform-origin: 100px 100px;
+  transform: rotate(var(--needle-angle, 50deg));
+  transition: transform 0.12s ease-out;
+}
+
+@media (min-width: 640px) {
+  .title {
+    font-size: 54px;
+    line-height: 64px;
+  }
+
+  .lead {
+    font-size: 20px;
+    line-height: 30px;
+  }
+}
+
+@media (max-width: 960px) {
+  .page {
+    grid-template-columns: minmax(0, 1fr);
+    align-content: center;
+    padding-top: 120px;
+  }
+
+  .digits {
+    grid-row: 1;
+    justify-self: center;
+    font-size: clamp(5rem, 28vw, 9rem);
+  }
+
+  .text {
+    /* max-width lässt den Block sonst links im Grid kleben */
+    justify-self: center;
+    width: 100%;
+    align-items: center;
+    text-align: center;
+  }
+
+  .actions {
+    justify-content: center;
+  }
+}
