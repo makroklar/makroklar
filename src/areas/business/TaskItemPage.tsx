@@ -6,11 +6,12 @@ import { ImportReview } from './components/editor/ImportReview';
 import { LmivReview } from './components/editor/LmivReview';
 import { RecipeEditor } from './components/editor/RecipeEditor';
 import { RetryNotice } from './components/dashboard/RetryNotice';
+import { getDishPhoto } from './data/dishPhoto';
 import { getRecipe, getRestaurantData, getTask } from './data/restaurantData';
 import ui from './components/dashboard/Dashboard.module.css';
 
 // Einzelner Eintrag einer Aufgabe, z. B. /business/aufgaben/basis-abwiegen/tomatensosse
-export async function TaskItemPage({ taskId, slug }: { taskId: string; slug: string }) {
+export async function TaskItemPage({ taskId, slug, photoFailed = false }: { taskId: string; slug: string; photoFailed?: boolean }) {
   const [task, recipe, { foods, bases, statusError }] = await Promise.all([getTask(taskId), getRecipe(slug), getRestaurantData()]);
   if (!task || !recipe) notFound();
 
@@ -56,11 +57,16 @@ export async function TaskItemPage({ taskId, slug }: { taskId: string; slug: str
   }
 
   if (recipe.kind !== 'dish') notFound();
+  // Foto nur für Gerichte mit Zeile in dishes; sonst bleibt es wie bisher nur im Browser
+  const photo = await getDishPhoto(recipe.dishId);
 
   if (task.id === 'gerichte-einrichten') {
     return (
       <div className={ui.page}>
         <PageHeader back={back} title={`${recipe.name} einrichten`} subtitle="Zutaten und Mengen für eine Portion eintragen." />
+        {photoFailed && (
+          <p className={ui.notice} role="alert">Das Gericht ist gespeichert, das Foto aber nicht. Bitte füge es hier erneut hinzu.</p>
+        )}
         <RecipeEditor
           kind="dish"
           initial={editorValues}
@@ -71,6 +77,7 @@ export async function TaskItemPage({ taskId, slug }: { taskId: string; slug: str
           save={{ mode: 'dish', key: recipe.slug, href: '/business/aufgaben/gerichte-einrichten' }}
           basisOptions={bases.map(basis => ({ id: basis.slug.slice('basis-'.length), name: basis.name, unit: basis.cookedUnit }))}
           secondary={recipe.nutrition ? { href: `/business/aufgaben/lmiv-freigabe/${recipe.slug}`, label: 'LMIV-Check öffnen' } : undefined}
+          photo={photo}
         />
       </div>
     );
@@ -92,7 +99,7 @@ export async function TaskItemPage({ taskId, slug }: { taskId: string; slug: str
           </Link>
         )}
       />
-      {statusError ? <RetryNotice message={statusError} /> : <LmivReview recipe={recipe} />}
+      {statusError ? <RetryNotice message={statusError} /> : <LmivReview recipe={recipe} photo={photo} />}
     </div>
   );
 }

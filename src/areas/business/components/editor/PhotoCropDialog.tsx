@@ -63,7 +63,8 @@ interface PhotoCropDialogProps {
   removal: RemovalStatus | null;
   removalError: string | null;
   onRemoveBackground: () => void;
-  onApply: (result: { url: string; crop: CropState; useCutout: boolean; strokes: Stroke[] }) => void;
+  /** blob: das fertige Foto (JPEG, WebP oder PNG, höchstens 5 MB), url: blob:-Adresse davon */
+  onApply: (result: { url: string; blob: Blob; crop: CropState; useCutout: boolean; strokes: Stroke[] }) => void;
   onClose: () => void;
 }
 
@@ -367,7 +368,7 @@ export function PhotoCropDialog({
     try {
       // Mit Transparenz WebP (deutlich kleiner als PNG); Browser ohne WebP-Export liefern automatisch PNG
       const blob = await encodeWithinLimit(draw, Math.min(OUTPUT_WIDTH, Math.round(sourceWidth)), exportTransparent ? 'image/webp' : 'image/jpeg');
-      if (blob) onApply({ url: URL.createObjectURL(blob), crop, useCutout: shownSrc === cutout, strokes });
+      if (blob) onApply({ url: URL.createObjectURL(blob), blob, crop, useCutout: shownSrc === cutout, strokes });
     } finally {
       setSaving(false);
     }

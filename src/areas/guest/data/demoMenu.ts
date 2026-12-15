@@ -11,6 +11,7 @@ import type { DishCardProps } from '../components/menu/DishCard';
 
 export type Dish = DishCardProps & {
   id: string;
+  price: number;
   image: StaticImageData | string;
   /** Kategorie aus der Leiste, „beliebt.“ wird über popular gesteuert */
   category: string;

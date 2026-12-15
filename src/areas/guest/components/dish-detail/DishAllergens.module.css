@@ -13,3 +13,7 @@
 .list {
   margin: 0;
 }
+
+.additivesTitle {
+  margin-top: var(--space-2);
+}

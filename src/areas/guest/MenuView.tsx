@@ -1,39 +1,53 @@
 'use client';
 
 import { useState } from 'react';
-import { DishCard } from './components/menu/DishCard';
+import { DishCard, type DishCardProps } from './components/menu/DishCard';
 import { MenuHeader } from './components/menu/MenuHeader';
-import { POPULAR, demoDishes, demoRestaurant } from './data/demoMenu';
 import styles from './MenuView.module.css';
 
-// Speisekarte mit Kategorie-Auswahl (Figma „Gastansicht“, Frame „Übersicht“) – vorerst mit Beispieldaten
-export function MenuView() {
-  const [activeCategory, setActiveCategory] = useState(POPULAR);
-  const dishes = demoDishes.filter((dish) =>
-    activeCategory === POPULAR ? dish.popular : dish.category === activeCategory,
-  );
+export type MenuViewDish = Omit<DishCardProps, 'href'> & {
+  id: string;
+  href: string;
+  /** Reiter der Kategorie-Leiste, in denen das Gericht erscheint, z. B. ['beliebt.', 'Hauptspeise.'] */
+  categories: string[];
+};
+
+type MenuViewProps = {
+  restaurantName: string;
+  occupancy?: string;
+  categories: string[];
+  dishes: MenuViewDish[];
+};
+
+// Speisekarte mit Kategorie-Auswahl (Figma „Gastansicht“, Frame „Übersicht“) – für Beispiel- und echte Daten
+export function MenuView({ restaurantName, occupancy, categories, dishes }: MenuViewProps) {
+  const [activeCategory, setActiveCategory] = useState(categories[0] ?? '');
+  const visible = dishes.filter((dish) => dish.categories.includes(activeCategory));
 
   return (
     <main className={styles.menu}>
       <MenuHeader
-        restaurantName={demoRestaurant.name}
-        occupancy={demoRestaurant.occupancy}
-        categories={demoRestaurant.categories}
+        restaurantName={restaurantName}
+        occupancy={occupancy}
+        categories={categories}
         activeCategory={activeCategory}
         onSelectCategory={setActiveCategory}
       />
 
-      {dishes.length > 0 ? (
+      {visible.length > 0 ? (
         <ul className={styles.dishes}>
-          {dishes.map(({ id, category, popular, ...dish }) => (
+          {visible.map(({ id, categories: _categories, ...dish }) => (
             <li key={id}>
-              {/* Bis die Datenbank angebunden ist, führen alle Gerichte zur Beispiel-Detailseite */}
-              <DishCard {...dish} href="/guest/dish" />
+              <DishCard {...dish} />
             </li>
           ))}
         </ul>
       ) : (
-        <p className={styles.empty}>In dieser Kategorie gibt es noch keine Gerichte.</p>
+        <p className={styles.empty}>
+          {dishes.length === 0
+            ? 'Hier stehen bald die Gerichte dieses Restaurants.'
+            : 'In dieser Kategorie gibt es noch keine Gerichte.'}
+        </p>
       )}
     </main>
   );
