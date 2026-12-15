@@ -4,6 +4,9 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { Camera, ImagePlus, SquarePen, Trash2 } from 'lucide-react';
 import { PhotoCropDialog, type CropState, type Stroke } from './PhotoCropDialog';
 import { backgroundRemovalDevice, removeBackground, type Device, type RemovalStatus } from './removeBackground';
+import { createClient } from '@/shared/supabase/client';
+import { newDishPhotoPath, type DishPhoto } from '../../data/dishPhotoModel';
+import { saveDishPhoto } from '../../data/saveDishPhotoAction';
 import ui from '../dashboard/Dashboard.module.css';
 import styles from './Editor.module.css';
 
@@ -26,11 +29,20 @@ interface Photo {
 const NO_STROKES: Stroke[] = [];
 const TRANSPARENT_TYPES = ['image/png', 'image/webp', 'image/gif', 'image/svg+xml', 'image/avif'];
 
-// Foto-Auswahl mit Zuschneiden und Löschen. Das Bild bleibt im Browser und wird noch nicht hochgeladen.
-export function PhotoField({ caption }: { caption: string }) {
+/**
+ * Foto-Auswahl mit Zuschneiden und Löschen.
+ * Mit `dish` (Gericht hat eine Zeile in dishes) wird das zugeschnittene Foto direkt in den Bucket
+ * dish-photos hochgeladen und am Gericht gespeichert; Löschen entfernt es dort wieder.
+ * Ohne `dish` (neues Gericht, Basis) bleibt das Bild wie bisher nur im Browser.
+ */
+export function PhotoField({ caption, dish }: { caption: string; dish?: DishPhoto | null }) {
   const id = useId();
   const inputRef = useRef<HTMLInputElement>(null);
   const [photo, setPhoto] = useState<Photo | null>(null);
+  // Bereits gespeichertes Foto (signierte Adresse), solange kein neues gewählt wurde
+  const [stored, setStored] = useState<string | null>(dish?.url ?? null);
+  const [busy, setBusy] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [cropping, setCropping] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [dropError, setDropError] = useState<string | null>(null);
@@ -91,8 +103,8 @@ export function PhotoField({ caption }: { caption: string }) {
   // Drag-and-drop auf das ganze Fenster: Zähler, weil dragenter/dragleave für jedes Kind-Element feuern
   const chooseRef = useRef(choose);
   const croppingRef = useRef(cropping);
-  const hasPhotoRef = useRef(photo !== null);
-  useEffect(() => { chooseRef.current = choose; croppingRef.current = cropping; hasPhotoRef.current = photo !== null; });
+  const hasPhotoRef = useRef(photo !== null || stored !== null);
+  useEffect(() => { chooseRef.current = choose; croppingRef.current = cropping; hasPhotoRef.current = photo !== null || stored !== null; });
 
   // Strg+V / ⌘V fügt ein Bild aus der Zwischenablage ein, aber nur solange noch keins da ist:
   // ein vorhandenes Foto soll nicht versehentlich überschrieben werden
@@ -151,9 +163,46 @@ export function PhotoField({ caption }: { caption: string }) {
     };
   }, []);
 
-  function remove() {
+  // Zugeschnittenes Foto hochladen und am Gericht speichern. Das alte Foto löscht der Server.
+  async function upload(blob: Blob) {
+    if (!dish) return;
+    const path = newDishPhotoPath(dish.restaurantId, dish.dishId, blob.type, crypto.randomUUID());
+    if (!path) { setSaveError('Dieses Bildformat kann nicht gespeichert werden. Bitte ein JPG oder PNG verwenden.'); return; }
+    setBusy(true);
+    setSaveError(null);
+    try {
+      // Direkt aus dem Browser: Server Actions nehmen nur kleine Anfragen an.
+      // Größe (5 MB) und Format prüft der Bucket zusätzlich selbst.
+      const uploaded = await createClient().storage.from('dish-photos')
+        .upload(path, blob, { contentType: blob.type, upsert: false });
+      if (uploaded.error) { setSaveError('Das Foto konnte nicht hochgeladen werden. Bitte versuche es erneut.'); return; }
+      const result = await saveDishPhoto({ dishId: dish.dishId, path });
+      if (result.status === 'error') { setSaveError(result.message); return; }
+      setStored(null);
+    } catch {
+      setSaveError('Das Foto konnte nicht gespeichert werden. Bitte versuche es erneut.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function remove() {
+    if (dish && (stored || photo)) {
+      setBusy(true);
+      setSaveError(null);
+      try {
+        const result = await saveDishPhoto({ dishId: dish.dishId, path: null });
+        if (result.status === 'error') { setSaveError(result.message); return; }
+      } catch {
+        setSaveError('Das Foto konnte nicht gelöscht werden. Bitte versuche es erneut.');
+        return;
+      } finally {
+        setBusy(false);
+      }
+    }
     release(photo);
     setPhoto(null);
+    setStored(null);
     if (inputRef.current) inputRef.current.value = '';
   }
 
@@ -164,7 +213,7 @@ export function PhotoField({ caption }: { caption: string }) {
           <div className={styles.dropCard}>
             <ImagePlus size={36} strokeWidth={1.75} />
             <strong>Foto hier ablegen</strong>
-            <span>{photo ? 'Ersetzt das aktuelle Foto' : 'Irgendwo im Fenster loslassen'}</span>
+            <span>{photo || stored ? 'Ersetzt das aktuelle Foto' : 'Irgendwo im Fenster loslassen'}</span>
           </div>
         </div>
       )}
@@ -176,6 +225,13 @@ export function PhotoField({ caption }: { caption: string }) {
             <img src={photo.preview} alt="" />
             <span className={ui.visuallyHidden}>Foto bearbeiten</span>
           </button>
+        ) : stored ? (
+          // Gespeichertes Foto: Klick wählt ein neues Bild, das es ersetzt
+          <label className={styles.photo} htmlFor={id} data-filled="true">
+            {/* Bewusst <img>: signierte, kurz gültige Adresse, die next/image nicht zwischenspeichern soll */}
+            <img src={stored} alt="" />
+            <span className={ui.visuallyHidden}>Foto ersetzen</span>
+          </label>
         ) : (
           <label className={styles.photo} htmlFor={id} data-filled="false">
             <Camera aria-hidden="true" size={28} strokeWidth={1.75} />
@@ -183,12 +239,18 @@ export function PhotoField({ caption }: { caption: string }) {
             {!dragging && <span className={styles.photoHint}>oder ins Fenster ziehen</span>}
           </label>
         )}
-        {photo && (
+        {(photo || stored) && (
           <div className={styles.photoActions}>
-            <button className={`${ui.iconButton} ${ui.iconButtonSmall}`} type="button" aria-label="Foto bearbeiten" title="Bearbeiten" onClick={() => setCropping(true)}>
-              <SquarePen aria-hidden="true" size={16} />
-            </button>
-            <button className={`${ui.iconButton} ${ui.iconButtonSmall}`} type="button" aria-label="Foto löschen" title="Löschen" onClick={remove}>
+            {photo ? (
+              <button className={`${ui.iconButton} ${ui.iconButtonSmall}`} type="button" aria-label="Foto bearbeiten" title="Bearbeiten" disabled={busy} onClick={() => setCropping(true)}>
+                <SquarePen aria-hidden="true" size={16} />
+              </button>
+            ) : (
+              <button className={`${ui.iconButton} ${ui.iconButtonSmall}`} type="button" aria-label="Foto ersetzen" title="Ersetzen" disabled={busy} onClick={() => inputRef.current?.click()}>
+                <ImagePlus aria-hidden="true" size={16} />
+              </button>
+            )}
+            <button className={`${ui.iconButton} ${ui.iconButtonSmall}`} type="button" aria-label="Foto löschen" title="Löschen" disabled={busy} onClick={remove}>
               <Trash2 aria-hidden="true" size={16} />
             </button>
           </div>
@@ -205,8 +267,9 @@ export function PhotoField({ caption }: { caption: string }) {
           if (file) choose(file);
         }}
       />
-      <p className={styles.photoCaption}>{caption}</p>
+      <p className={styles.photoCaption} aria-live="polite">{busy ? 'Foto wird gespeichert …' : caption}</p>
       {dropError && <p className={styles.photoError} role="alert">{dropError}</p>}
+      {saveError && <p className={styles.photoError} role="alert">{saveError}</p>}
 
       <PhotoCropDialog
         open={cropping && photo !== null}
@@ -220,15 +283,25 @@ export function PhotoField({ caption }: { caption: string }) {
         removal={removal}
         removalError={removalError}
         onRemoveBackground={createCutout}
-        onApply={({ url, crop, useCutout, strokes }) => {
+        onApply={({ url, blob, crop, useCutout, strokes }) => {
           setPhoto(current => {
             if (!current) { URL.revokeObjectURL(url); return current; }
             if (current.preview !== current.source) URL.revokeObjectURL(current.preview);
             return { ...current, preview: url, crop, useCutout, strokes };
           });
           setCropping(false);
+          void upload(blob);
         }}
-        onClose={() => setCropping(false)}
+        onClose={() => {
+          setCropping(false);
+          // Gespeichert wird erst der Zuschnitt: ein neu gewähltes, nie übernommenes Bild verwerfen,
+          // statt eine Vorschau zu zeigen, die nicht gespeichert ist
+          if (dish && photo && photo.crop === null) {
+            release(photo);
+            setPhoto(null);
+            if (inputRef.current) inputRef.current.value = '';
+          }
+        }}
       />
     </div>
   );

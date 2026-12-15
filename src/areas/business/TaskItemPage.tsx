@@ -6,6 +6,7 @@ import { ImportReview } from './components/editor/ImportReview';
 import { LmivReview } from './components/editor/LmivReview';
 import { RecipeEditor } from './components/editor/RecipeEditor';
 import { RetryNotice } from './components/dashboard/RetryNotice';
+import { getDishPhoto } from './data/dishPhoto';
 import { getRecipe, getRestaurantData, getTask } from './data/restaurantData';
 import ui from './components/dashboard/Dashboard.module.css';
 
@@ -56,6 +57,8 @@ export async function TaskItemPage({ taskId, slug }: { taskId: string; slug: str
   }
 
   if (recipe.kind !== 'dish') notFound();
+  // Foto nur für Gerichte mit Zeile in dishes; sonst bleibt es wie bisher nur im Browser
+  const photo = await getDishPhoto(recipe.dishId);
 
   if (task.id === 'gerichte-einrichten') {
     return (
@@ -71,6 +74,7 @@ export async function TaskItemPage({ taskId, slug }: { taskId: string; slug: str
           save={{ mode: 'dish', key: recipe.slug, href: '/business/aufgaben/gerichte-einrichten' }}
           basisOptions={bases.map(basis => ({ id: basis.slug.slice('basis-'.length), name: basis.name, unit: basis.cookedUnit }))}
           secondary={recipe.nutrition ? { href: `/business/aufgaben/lmiv-freigabe/${recipe.slug}`, label: 'LMIV-Check öffnen' } : undefined}
+          photo={photo}
         />
       </div>
     );
@@ -92,7 +96,7 @@ export async function TaskItemPage({ taskId, slug }: { taskId: string; slug: str
           </Link>
         )}
       />
-      {statusError ? <RetryNotice message={statusError} /> : <LmivReview recipe={recipe} />}
+      {statusError ? <RetryNotice message={statusError} /> : <LmivReview recipe={recipe} photo={photo} />}
     </div>
   );
 }

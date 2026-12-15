@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { ArrowRight } from 'lucide-react';
 import { ADDITIVES, ALLERGENS, type Recipe } from '../../data/dashboardModel';
+import type { DishPhoto } from '../../data/dishPhotoModel';
 import { saveLmiv, unpublishDish } from '../../data/saveLmivAction';
 import { PhotoField } from './PhotoField';
 import ui from '../dashboard/Dashboard.module.css';
@@ -34,7 +35,7 @@ function CheckboxGroup({ legend, options, checked, onToggle }: {
 }
 
 // Figma „LMIV-Freigabe“: Allergene/Zusatzstoffe bestätigen, dann auf die Speisekarte
-export function LmivReview({ recipe }: { recipe: Recipe }) {
+export function LmivReview({ recipe, photo }: { recipe: Recipe; photo?: DishPhoto | null }) {
   const router = useRouter();
   const [allergens, setAllergens] = useState<string[]>(recipe.allergens ?? []);
   const [additives, setAdditives] = useState<string[]>(recipe.additives ?? []);
@@ -79,7 +80,7 @@ export function LmivReview({ recipe }: { recipe: Recipe }) {
         </section>
 
         <div className={editor.sideColumn}>
-          <PhotoField caption="Referenzfoto für den Gast hinzufügen" />
+          <PhotoField caption="Referenzfoto für den Gast hinzufügen" dish={photo} />
 
           <section className={`${ui.card} ${ui.cardBordered}`} aria-labelledby="general-title">
             <h2 id="general-title" className={ui.cardTitle}>Allgemeine Angaben</h2>

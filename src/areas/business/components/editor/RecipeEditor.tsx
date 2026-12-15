@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { ArrowRight, ChevronDown, Info } from 'lucide-react';
 import { IconWeightKg } from '@/shared/components/icons/IconWeightKg';
 import { BASIS_CATEGORIES, DISH_CATEGORIES, guessDishCategory, type BasisUse, type Ingredient, type RecipeKind } from '../../data/dashboardModel';
+import type { DishPhoto } from '../../data/dishPhotoModel';
 import type { RestaurantFood } from '../../data/restaurantData';
 import { saveBasis, saveDish } from '../../data/saveDashboardAction';
 import { BasisRows, type BasisOption } from './BasisRows';
@@ -55,6 +56,8 @@ interface RecipeEditorProps {
   secondary?: { href: string; label: string };
   /** Nur Gerichte: Basen des Restaurants zum Hinzufügen */
   basisOptions?: BasisOption[];
+  /** Nur gespeicherte Gerichte: Foto wird hochgeladen und am Gericht gespeichert */
+  photo?: DishPhoto | null;
 }
 
 const number = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 2 });
@@ -66,7 +69,7 @@ function toNumber(value: string): number | undefined {
   return Number.isFinite(parsed) ? parsed : undefined;
 }
 
-export function RecipeEditor({ kind, initial, ingredientsTitle, ingredientsHint, weighing, foods, save, secondary, basisOptions = [] }: RecipeEditorProps) {
+export function RecipeEditor({ kind, initial, ingredientsTitle, ingredientsHint, weighing, foods, save, secondary, basisOptions = [], photo }: RecipeEditorProps) {
   const router = useRouter();
   const [name, setName] = useState('');
   const [ingredients, setIngredients] = useState(initial.ingredients);
@@ -217,7 +220,7 @@ export function RecipeEditor({ kind, initial, ingredientsTitle, ingredientsHint,
         </div>
 
         <div className={styles.sideColumn}>
-          <PhotoField caption={kind === 'dish' ? 'Referenzfoto für den Gast hinzufügen' : 'Referenzfoto hinzufügen'} />
+          <PhotoField caption={kind === 'dish' ? 'Referenzfoto für den Gast hinzufügen' : 'Referenzfoto hinzufügen'} dish={photo} />
 
           <section className={`${ui.card} ${ui.cardBordered} ${styles.category}`}>
             <label className={styles.categoryLabel} htmlFor="recipe-category">Kategorie</label>
