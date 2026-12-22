@@ -28,10 +28,11 @@ test('dashboard reads persisted detail fields and falls back only when they are 
   const id = 'de7a0000-0000-4000-8000-000000000100';
   globalThis.__detailsSnapshot = { error: null, snapshot: { restaurantName: 'Test', customDishes: [{ id, name: 'Salat', price: 8 }],
     catalogFoods: [], manualFoods: [], recipes: {}, summary: null } };
-  const row = { id, client_id: id, source: null, source_id: null, allergens: [], additives: [],
+  const row = { id, lmiv_revision: 7, client_id: id, source: null, source_id: null, allergens: [], additives: [],
     allergens_confirmed_at: null, published_at: null, category: 'Salate', prep_minutes: 15, cooked_weight_g: 320.5 };
   globalThis.__detailsSession = { restaurantId: 'test', supabase: { from: () => ({ select: () => ({ eq: async () => ({ data: [row], error: null }) }) }) } };
   let recipe = (await getRestaurantData()).dishes[0];
+  assert.equal(recipe.lmivRevision, 7);
   assert.equal(recipe.category, 'Salate');
   assert.equal(recipe.savedCategory, 'Salate');
   assert.equal(recipe.prepMinutes, 15);

@@ -11,7 +11,7 @@ export type Database = {
   // Allows to automatically instantiate createClient with right options
   // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
   __InternalSupabase: {
-    PostgrestVersion: "14.18"
+    PostgrestVersion: "17.1"
   }
   public: {
     Tables: {
@@ -315,6 +315,7 @@ export type Database = {
           cooked_weight_g: number | null
           created_at: string
           id: string
+          lmiv_revision: number
           manual_price: number | null
           name: string
           prep_minutes: number | null
@@ -338,6 +339,7 @@ export type Database = {
           cooked_weight_g?: number | null
           created_at?: string
           id?: string
+          lmiv_revision?: number
           manual_price?: number | null
           name: string
           prep_minutes?: number | null
@@ -360,6 +362,7 @@ export type Database = {
           cooked_weight_g?: number | null
           created_at?: string
           id?: string
+          lmiv_revision?: number
           manual_price?: number | null
           name?: string
           prep_minutes?: number | null
@@ -746,6 +749,17 @@ export type Database = {
           additive_codes: string[]
           allergen_codes: string[]
           base_version: number
+          operation: string
+          target_dish_id: string
+          target_restaurant_id: string
+        }
+        Returns: number
+      }
+      save_dish_lmiv_v2: {
+        Args: {
+          additive_codes: string[]
+          allergen_codes: string[]
+          base_revision: number
           operation: string
           target_dish_id: string
           target_restaurant_id: string

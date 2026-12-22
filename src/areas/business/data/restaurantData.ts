@@ -111,6 +111,7 @@ function buildBasis(basis: BasisRecipeDraft, usedInDishes: number, foods: Map<st
 /** Freigabe-Status eines Gerichts aus der Tabelle dishes */
 interface DishStatus {
   dishId: string;
+  lmivRevision: number;
   category: string | null;
   prepMinutes: number | null;
   cookedWeight: number | null;
@@ -126,13 +127,13 @@ async function readDishStatus(): Promise<Map<string, DishStatus> | null> {
     const session = await getMenuSession();
     if (!session.restaurantId) return null;
     const { data, error } = await session.supabase.from('dishes')
-      .select('id,source,source_id,client_id,allergens,additives,allergens_confirmed_at,published_at,category,prep_minutes,cooked_weight_g')
+      .select('id,source,source_id,client_id,lmiv_revision,allergens,additives,allergens_confirmed_at,published_at,category,prep_minutes,cooked_weight_g')
       .eq('restaurant_id', session.restaurantId);
     if (error) return null;
     return new Map(data.flatMap(row => {
       const key = row.source ? `${row.source}-${row.source_id}` : row.client_id ? manualKey(row.client_id) : null;
       return key ? [[key, {
-        dishId: row.id, allergens: row.allergens, additives: row.additives,
+        dishId: row.id, lmivRevision: row.lmiv_revision, allergens: row.allergens, additives: row.additives,
         category: row.category, prepMinutes: row.prep_minutes, cookedWeight: row.cooked_weight_g,
         allergensConfirmed: row.allergens_confirmed_at !== null, published: row.published_at !== null,
       }] as const] : [];
@@ -176,6 +177,7 @@ function buildDish(
     // Ohne lesbaren Status gilt nichts als veröffentlicht; die Seiten zeigen dann einen Ladefehler.
     onMenu: status?.published === true,
     dishId: status?.dishId,
+    lmivRevision: status?.lmivRevision,
     allergens: status?.allergens ?? [],
     additives: status?.additives ?? [],
     allergensConfirmed: status?.allergensConfirmed ?? false,
@@ -240,6 +242,19 @@ export const getRestaurantData = cache(async (): Promise<RestaurantData> => {
     error: menu.error ?? onboarding.error,
   };
 });
+
+// The layout may have cached ingredients before the separate dish status query.
+// Check consistency once when opening LMIV. Saves compare only the dish revision.
+export async function isReviewSnapshotCurrent(version: number | null): Promise<boolean> {
+  if (version === null) return false;
+  try {
+    const session = await getMenuSession();
+    if (!session.restaurantId || session.error) return false;
+    const { data, error } = await session.supabase.from('restaurant_onboarding')
+      .select('version').eq('restaurant_id', session.restaurantId).maybeSingle();
+    return !error && (data?.version ?? 0) === version;
+  } catch { return false; }
+}
 
 export async function getRecipe(slug: string): Promise<Recipe | undefined> {
   const { dishes, bases } = await getRestaurantData();

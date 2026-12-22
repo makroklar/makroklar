@@ -6,7 +6,7 @@ import { ImportReview } from './components/editor/ImportReview';
 import { LmivReview } from './components/editor/LmivReview';
 import { RecipeEditor } from './components/editor/RecipeEditor';
 import { RetryNotice } from './components/dashboard/RetryNotice';
-import { getRecipe, getRestaurantData, getTask } from './data/restaurantData';
+import { getRecipe, getRestaurantData, getTask, isReviewSnapshotCurrent } from './data/restaurantData';
 import ui from './components/dashboard/Dashboard.module.css';
 
 // Einzelner Eintrag einer Aufgabe, z. B. /business/aufgaben/basis-abwiegen/tomatensosse
@@ -88,6 +88,8 @@ export async function TaskItemPage({ taskId, slug }: { taskId: string; slug: str
     );
   }
 
+  const revision = !statusError && recipe.dishId && await isReviewSnapshotCurrent(version)
+    ? recipe.lmivRevision ?? null : null;
   return (
     <div className={ui.page}>
       <PageHeader
@@ -104,7 +106,7 @@ export async function TaskItemPage({ taskId, slug }: { taskId: string; slug: str
           </Link>
         )}
       />
-      {statusError ? <RetryNotice message={statusError} /> : <LmivReview key={recipe.slug} recipe={recipe} version={version} />}
+      {statusError ? <RetryNotice message={statusError} /> : <LmivReview key={recipe.dishId ?? recipe.slug} recipe={recipe} revision={revision} />}
     </div>
   );
 }

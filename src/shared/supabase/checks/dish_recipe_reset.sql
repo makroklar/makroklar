@@ -14,6 +14,7 @@ declare
   pizza_key constant text := 'manual-d5e50000-0000-4000-8000-000000000300';
   salad_key constant text := 'manual-d5e50000-0000-4000-8000-000000000301';
   sauce constant text := 'd5e50000-0000-4000-8000-000000000200';
+  pizza_revision integer; salad_revision integer;
   pizza uuid; salad uuid; version integer := 0; payload jsonb; summary jsonb; row public.dishes%rowtype;
 begin
   payload := '{
@@ -46,10 +47,9 @@ begin
   select d.id into pizza from public.dishes d where d.restaurant_id=rest and 'manual-'||d.client_id=pizza_key;
   select d.id into salad from public.dishes d where d.restaurant_id=rest and 'manual-'||d.client_id=salad_key;
 
-  perform public.save_dish_allergens(pizza, array['milk'], '{}', true);
-  perform public.set_dish_published(pizza, true);
-  perform public.save_dish_allergens(salad, '{}', '{}', true);
-  perform public.set_dish_published(salad, true);
+  pizza_revision := public.save_dish_lmiv_v2(rest,pizza,1,array['milk'],'{}','publish');
+  salad_revision := public.save_dish_lmiv_v2(rest,salad,1,'{}','{}','publish');
+  assert (select s.version from public.restaurant_onboarding s where s.restaurant_id=rest)=version;
 
   -- Unchanged recipe, only a rename and another quantity spelling: nothing is withdrawn.
   payload := jsonb_set(payload,'{customDishes,0,name}','"Pizza Margherita"');
@@ -69,6 +69,20 @@ begin
   assert row.allergens=array['milk'], 'allergen selection is kept as a suggestion';
   select * into row from public.dishes where id=salad;
   assert row.published_at is not null, 'unrelated dish stays published';
+
+  assert row.lmiv_revision=salad_revision;
+  begin
+    perform public.save_dish_lmiv_v2(rest,pizza,pizza_revision,'{}','{}','publish');
+    raise exception 'stale approval after basis change';
+  exception when sqlstate 'PT409' then null; end;
+
+  -- Drafts also need invalidation, even when no confirmation remains.
+  select lmiv_revision into pizza_revision from public.dishes where id=pizza;
+  payload := jsonb_set(payload,array['recipes',pizza_key,'ingredients','0','quantity'],'"95"');
+  summary := public.save_restaurant_onboarding_v2(rest,payload,version,gen_random_uuid());
+  version := (summary->>'version')::integer;
+  assert (select lmiv_revision>pizza_revision from public.dishes where id=pizza);
+  assert (select lmiv_revision=salad_revision from public.dishes where id=salad);
 
   -- Salad quantity change withdraws the salad.
   payload := jsonb_set(payload,array['recipes',salad_key,'ingredients','0','quantity'],'"160"');

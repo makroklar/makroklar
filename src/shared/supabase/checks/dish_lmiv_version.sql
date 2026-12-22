@@ -23,33 +23,33 @@ declare
   row public.dishes%rowtype;
   state public.restaurant_onboarding%rowtype;
 begin
-  assert public.save_dish_lmiv(rest,dish,3,array['milk'],'{}','draft') = 4;
+  assert public.save_dish_lmiv_v2(rest,dish,1,array['milk'],'{}','draft') = 2;
   select * into row from public.dishes where id=dish;
   assert row.allergens = array['milk'] and row.published_at is null;
   select * into state from public.restaurant_onboarding where restaurant_id=rest;
-  assert state.version=4 and (state.summary->>'version')::integer=4;
+  assert state.version=3 and (state.summary->>'version')::integer=3;
   begin
-    perform public.save_dish_lmiv(rest,dish,3,array['gluten'],'{}','draft');
+    perform public.save_dish_lmiv_v2(rest,dish,1,array['gluten'],'{}','draft');
     raise exception 'stale tab accepted';
   exception when sqlstate 'PT409' then null;
   end;
   select * into row from public.dishes where id=dish;
   assert row.allergens = array['milk'];
   begin
-    perform public.save_dish_lmiv(rest,dish,4,array['gluten'],'{}','publish');
+    perform public.save_dish_lmiv_v2(rest,dish,2,array['gluten'],'{}','publish');
     raise exception 'incomplete nutrition published';
   exception when invalid_parameter_value then null;
   end;
   select * into row from public.dishes where id=dish;
   select * into state from public.restaurant_onboarding where restaurant_id=rest;
-  assert row.allergens = array['milk'] and row.allergens_confirmed_at is null and state.version=4,
+  assert row.lmiv_revision=2 and row.allergens = array['milk'] and row.allergens_confirmed_at is null and state.version=3,
     'failed publish must roll back LMIV selection and version';
   begin
-    perform public.save_dish_lmiv(rest,'1a1b0000-0000-4000-8000-000000000200',4,'{}','{}','draft');
+    perform public.save_dish_lmiv_v2(rest,'1a1b0000-0000-4000-8000-000000000200',4,'{}','{}','draft');
     raise exception 'foreign dish accepted';
   exception when no_data_found then null;
   end;
-  assert public.save_dish_lmiv(rest,dish,4,'{}','{}','unpublish')=5;
+  assert public.save_dish_lmiv_v2(rest,dish,2,'{}','{}','unpublish')=3;
 end;
 $$;
 rollback;

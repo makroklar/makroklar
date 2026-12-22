@@ -118,10 +118,13 @@ Migration `20261125000100_add_dish_dashboard_status.sql` (angewendet, SQL-Prüfu
 `category`, `prep_minutes`, `cooked_weight_g` (Editor). Gelesen wird direkt aus `dishes`
 (`readDishStatus` in `restaurantData.ts`), geschrieben nur über RPCs:
 
-- `save_dish_lmiv` – `data/saveLmivAction.ts` (LMIV-Seite). Prüft die beim Öffnen geladene
-  Restaurantversion und speichert Auswahl, Bestätigung und Veröffentlichung in einer Transaktion.
-  Die Migration `20261208000100_save_dish_lmiv.sql` wurde auf makroklar-dev angewendet;
-  die Supabase-Typen wurden danach neu generiert.
+- **LMIV-Umstellung auf makroklar-dev (PR #20):** Seit der Migration
+  `20261222000300_dish_lmiv_revision.sql` dürfen angemeldete Nutzer `save_dish_lmiv`
+  nicht mehr aufrufen. Ältere App-Versionen können daher keine LMIV-Änderungen speichern.
+  Den Stand aus PR #20 verwenden und offene LMIV-Seiten neu laden.
+  `save_dish_lmiv_v2` erwartet die beim Öffnen geladene `dishes.lmiv_revision` als
+  `base_revision` und prüft sie unter einer Zeilensperre. Die Restaurantversion bleibt
+  unverändert. Mehrere Schreibvorgänge können die Revision mehrfach erhöhen.
   Veröffentlichen geht nur mit bestätigten Allergenen und vollständigen Nährwerten.
 - Rezeptänderungen: `save_restaurant_onboarding_v2` (Migration `20261202000100`) vergleicht jedes Gericht
   vor und nach dem Speichern (Zutaten, Mengen, Portionen, Basen samt deren Zutaten und Endmenge) und hebt
