@@ -49,7 +49,7 @@ begin
   begin
     perform public.save_dashboard_dish(rest,payload,0,gen_random_uuid(),details);
     raise exception 'stale version was accepted';
-  exception when serialization_failure then null; end;
+  exception when sqlstate 'PT409' then null; end;
 
   -- Unchanged details with a new request keep approval. Decimal spelling is not a change.
   summary := public.save_dashboard_dish(rest,payload,version,gen_random_uuid(),jsonb_set(details,'{prepMinutes}','15.0'));

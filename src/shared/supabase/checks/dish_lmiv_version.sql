@@ -31,7 +31,7 @@ begin
   begin
     perform public.save_dish_lmiv(rest,dish,3,array['gluten'],'{}','draft');
     raise exception 'stale tab accepted';
-  exception when serialization_failure then null;
+  exception when sqlstate 'PT409' then null;
   end;
   select * into row from public.dishes where id=dish;
   assert row.allergens = array['milk'];

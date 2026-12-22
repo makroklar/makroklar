@@ -81,7 +81,7 @@ begin
   begin
     perform public.delete_restaurant_dish(rest,pizza,version+1);
     raise exception 'wrong version must be rejected';
-  exception when serialization_failure then null; end;
+  exception when sqlstate 'PT409' then null; end;
 
   perform set_config('makroklar_test.fail_delete_summary','on',true);
   begin
@@ -113,11 +113,11 @@ begin
   begin
     perform public.save_restaurant_onboarding_v2(rest,payload,0,request);
     raise exception 'old save retry must be rejected';
-  exception when serialization_failure then null; end;
+  exception when sqlstate 'PT409' then null; end;
   begin
     perform public.save_restaurant_onboarding_v2(rest,payload,1,gen_random_uuid());
     raise exception 'old onboarding draft must be rejected';
-  exception when serialization_failure then null; end;
+  exception when sqlstate 'PT409' then null; end;
   begin
     perform public.delete_restaurant_dish(rest,pizza,version);
     raise exception 'already deleted dish must be reported';

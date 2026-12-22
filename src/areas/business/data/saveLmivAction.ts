@@ -25,7 +25,7 @@ const unpublishInput = z.object({ dishId: z.uuid(), version: z.number().int().po
 
 function message(error: { code?: string; message?: string }): string {
   if (error.code === '42501') return 'Du hast keinen Zugriff auf dieses Gericht. Bitte melde dich erneut an.';
-  if (error.code === '40001' || error.code === 'P0002') return 'Die Restaurantdaten wurden inzwischen geändert. Lade die Seite neu und prüfe das Gericht erneut.';
+  if (error.code === 'PT409' || error.code === 'P0002') return 'Die Restaurantdaten wurden inzwischen geändert. Lade die Seite neu und prüfe das Gericht erneut.';
   if (error.code === 'PGRST202' || error.code === '42883') return 'Die LMIV-Freigabe ist noch nicht eingerichtet. Es wurde nichts gespeichert.';
   if (error.message?.includes('Nutrition must be complete')) return 'Die Nährwerte sind noch unvollständig. Bitte ergänze zuerst Zutaten und Mengen.';
   if (error.message?.includes('Allergens must be confirmed')) return 'Bitte bestätige zuerst die Allergen- und Zusatzstoffangaben.';
@@ -42,7 +42,7 @@ export async function saveLmiv(input: unknown): Promise<LmivResult> {
     const current = await session.supabase.from('restaurant_onboarding').select('version')
       .eq('restaurant_id', session.restaurantId).single();
     if (current.error || !current.data) return { status: 'error', message: 'Die Restaurantdaten konnten nicht geprüft werden. Bitte lade die Seite neu.' };
-    if (current.data.version !== version) return { status: 'error', message: message({ code: '40001' }) };
+    if (current.data.version !== version) return { status: 'error', message: message({ code: 'PT409' }) };
 
     const saved = await session.supabase.rpc('save_dish_lmiv', {
       target_restaurant_id: session.restaurantId, target_dish_id: dishId,
@@ -69,7 +69,7 @@ export async function unpublishDish(input: unknown): Promise<LmivResult> {
     const current = await session.supabase.from('restaurant_onboarding').select('version')
       .eq('restaurant_id', session.restaurantId).single();
     if (current.error || !current.data) return { status: 'error', message: 'Die Restaurantdaten konnten nicht geprüft werden. Bitte lade die Seite neu.' };
-    if (current.data.version !== version) return { status: 'error', message: message({ code: '40001' }) };
+    if (current.data.version !== version) return { status: 'error', message: message({ code: 'PT409' }) };
     const result = await session.supabase.rpc('save_dish_lmiv', {
       target_restaurant_id: session.restaurantId, target_dish_id: dishId,
       base_version: version, allergen_codes: [], additive_codes: [], operation: 'unpublish',

@@ -24,7 +24,7 @@ export async function deleteDish(input: unknown): Promise<DeleteDishResult> {
       base_version: parsed.data.version,
     });
     if (result.error) {
-      if (result.error.code === '40001' || result.error.code === 'P0002') return {
+      if (result.error.code === 'PT409' || result.error.code === 'P0002') return {
         status: 'error', reload: true,
         message: 'Die Daten wurden inzwischen geändert oder das Gericht wurde bereits gelöscht. Lade die Seite neu und prüfe das Gericht erneut.',
       };

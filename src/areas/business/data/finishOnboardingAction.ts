@@ -48,7 +48,7 @@ export async function finishOnboarding(input: unknown): Promise<FinishResult> {
     const result = details
       ? await session.supabase.rpc('save_dashboard_dish', { ...args, dish_details: details })
       : await session.supabase.rpc('save_restaurant_onboarding_v2', args);
-    if (result.error) return { status: 'error', message: result.error.code === '40001'
+    if (result.error) return { status: 'error', message: result.error.code === 'PT409'
       ? 'Die Einrichtung wurde in einer anderen Sitzung geändert. Bitte sichere deine Eingaben und lade die aktuellen Daten neu.'
       : result.error.code === 'PGRST202' ? 'Die erweiterte Rezept-Speicherung ist noch nicht eingerichtet. Es wurde nichts gespeichert. Deine Eingaben bleiben vorläufig.'
       : 'Das Speichern konnte nicht bestätigt werden. Deine Eingaben bleiben erhalten; bitte versuche es erneut.' };

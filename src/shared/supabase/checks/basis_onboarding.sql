@@ -72,7 +72,7 @@ begin
   begin
     perform public.save_restaurant_onboarding_v2(rest,payload,1,gen_random_uuid());
     raise exception 'FAIL: stale version accepted.';
-  exception when sqlstate '40001' then null; end;
+  exception when sqlstate 'PT409' then null; end;
   begin
     perform public.save_restaurant_onboarding(rest,original,2,gen_random_uuid());
     raise exception 'FAIL: old client overwrote basis-aware state.';

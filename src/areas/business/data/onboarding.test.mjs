@@ -124,7 +124,7 @@ test('only trusted fetched products are published after successful save, never o
   value.payload.catalogFoods = [off];
   const trusted = { ...off, energyKcal: 12 };
   globalThis.__offVerification = { status: 'success', foods: [trusted], hasMore: false, cacheCandidate: trusted };
-  rpcResult = { data: null, error: { code: '40001' } };
+  rpcResult = { data: null, error: { code: 'PT409' } };
   assert.equal((await finishOnboarding(value)).status, 'error');
   assert.equal(publications.length, 0);
   rpcResult = { data: emptySummary, error: null };
@@ -144,9 +144,10 @@ test('cache publication failure cannot turn a committed save into a failure', as
   assert.equal(messages.length, 1); assert.ok(!messages[0].includes('private key'));
 });
 test('conflicts and RPC failures are visible without leaking provider details or clearing drafts', async () => {
-  for (const code of ['40001','PGRST202','XX000']) {
+  for (const code of ['PT409','PGRST202','XX000']) {
     rpcResult = { data: null, error: { code, message: 'private secret' } };
     const result = await finishOnboarding(input());
+    if (code === 'PT409') assert.match(result.message, /anderen Sitzung/);
     assert.equal(result.status, 'error'); assert.equal(result.message.includes('private'), false);
   }
 });

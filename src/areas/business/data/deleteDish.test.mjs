@@ -46,7 +46,7 @@ test('no account or failed session lookup never calls the deletion RPC', async (
 });
 
 test('conflicts, missing dishes and transport failures require a new review, not a blind retry', async () => {
-  for (const code of ['40001', 'P0002', 'XX000']) {
+  for (const code of ['PT409', 'P0002', 'XX000']) {
     result = { data: null, error: { code, message: 'private database details' } };
     const response = await deleteDish({ dishId, version: 3 });
     assert.equal(response.status, 'error');
