@@ -66,6 +66,12 @@ export function RecipeLibrary({ recipes, version }: { recipes: Recipe[]; version
       </div>
 
       <p className={notice ? styles.notice : ui.visuallyHidden} role="status">{notice}</p>
+      {version === 0 && visible.length > 0 && (
+        <p id="recipe-delete-notice" className={ui.notice}>
+          Deine Einrichtung ist noch nicht gespeichert. Klicke im letzten Schritt auf „Einrichtung abschließen“.
+          Danach kannst du Gerichte und Basen löschen.
+        </p>
+      )}
 
       {visible.length === 0 ? (
         <p className={styles.none}>Keine Rezepte gefunden.</p>
@@ -93,9 +99,10 @@ export function RecipeLibrary({ recipes, version }: { recipes: Recipe[]; version
                   Bearbeiten
                 </Link>
                 <button type="button" className={styles.deleteButton} aria-label={`${recipe.name} löschen`}
-                  disabled={(recipe.kind === 'dish' && !recipe.dishId) || version === null}
-                  title={(recipe.kind === 'dish' && !recipe.dishId) || version === null ? 'Löschen ist erst mit vollständig geladenen, gespeicherten Restaurantdaten möglich.' : undefined}
-                  onClick={() => { if (version !== null) setDeleting({ recipe, version }); }}>
+                  disabled={(recipe.kind === 'dish' && !recipe.dishId) || version === null || version < 1}
+                  aria-describedby={version === 0 ? 'recipe-delete-notice' : undefined}
+                  title={version === null || (recipe.kind === 'dish' && !recipe.dishId) ? 'Löschen ist erst mit vollständig geladenen Restaurantdaten möglich.' : undefined}
+                  onClick={() => { if (version !== null && version > 0) setDeleting({ recipe, version }); }}>
                   <Trash2 aria-hidden="true" size={16} /> Löschen
                 </button>
               </div>
