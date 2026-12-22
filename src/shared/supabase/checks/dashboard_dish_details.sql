@@ -59,7 +59,19 @@ begin
   summary := public.save_dashboard_dish(rest,payload,version,gen_random_uuid(),details);
   version := (summary->>'version')::integer;
   select * into row from public.dishes where id=dish_id;
-  assert row.prep_minutes=20 and row.allergens_confirmed_at is null and row.published_at is null;
+  assert row.prep_minutes=20 and row.allergens_confirmed_at is not null and row.published_at is not null;
+  details := jsonb_set(details,'{category}','"Vorspeise"');
+  summary := public.save_dashboard_dish(rest,payload,version,gen_random_uuid(),details);
+  version := (summary->>'version')::integer;
+  select * into row from public.dishes where id=dish_id;
+  assert row.category='Vorspeise' and row.allergens_confirmed_at is not null and row.published_at is not null;
+
+  -- A weight-only change withdraws approval but retains the allergen selection.
+  details := jsonb_set(details,'{cookedWeightG}','300');
+  summary := public.save_dashboard_dish(rest,payload,version,gen_random_uuid(),details);
+  version := (summary->>'version')::integer;
+  select * into row from public.dishes where id=dish_id;
+  assert row.cooked_weight_g=300 and row.allergens_confirmed_at is null and row.published_at is null;
   assert row.allergens=array['milk'];
   perform public.save_dish_allergens(dish_id,array['milk'],'{}',true);
   perform public.set_dish_published(dish_id,true);
@@ -89,6 +101,17 @@ begin
     raise exception 'zero weight was accepted';
   exception when check_violation then null; end;
   assert public.read_restaurant_onboarding_v2(rest)=before_state;
+
+  -- A category edit must not mask a simultaneous change in ingredient quantity.
+  changed := jsonb_set(payload,array['recipes',dish_key,'ingredients','0','quantity'],'"90"');
+  details := jsonb_set(details,'{category}','"Hauptspeise"');
+  summary := public.save_dashboard_dish(rest,changed,version,gen_random_uuid(),details);
+  version := (summary->>'version')::integer;
+  select * into row from public.dishes where id=dish_id;
+  assert row.category='Hauptspeise' and row.allergens_confirmed_at is null and row.published_at is null;
+  payload := changed;
+  perform public.save_dish_allergens(dish_id,array['milk'],'{}',true);
+  perform public.set_dish_published(dish_id,true);
 
   -- NULL explicitly clears all optional fields.
   summary := public.save_dashboard_dish(rest,payload,version,gen_random_uuid(),

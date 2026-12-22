@@ -132,7 +132,9 @@ Migration `20261125000100_add_dish_dashboard_status.sql` (angewendet, SQL-Prüfu
 - Details im Gericht-Editor: `saveDish` übergibt Kategorie, Zubereitungszeit und Portionsgewicht
   an `finishOnboarding`, das mit Details die neue RPC `save_dashboard_dish` verwendet.
   Diese kombiniert v2-Rezeptspeicherung und `save_dish_details` in einer Transaction.
-  Geänderte Details heben Bestätigungen/Veröffentlichung ebenfalls auf; unveränderte nicht.
+  Änderungen an Kategorie und Zubereitungszeit allein erhalten Freigabe und Veröffentlichung.
+  Eine Änderung des Gargewichts (auch das Leeren des Felds) hebt beides auf.
+  Dafür ist die Migration `20261222000200_keep_dish_published_on_metadata_changes.sql` erforderlich.
 
 Migration `20261207000200_save_dashboard_dish_details.sql` wurde laut CLI-Protokoll des Entwicklers
 am 2026-12-07 auf `makroklar-dev` angewendet; die generierten Typen enthalten `save_dashboard_dish`.
