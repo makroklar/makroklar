@@ -31,16 +31,12 @@ export interface RecipeEditorValues {
   prepMinutes?: number;
 }
 
-/**
- * dish / basis: vorhandenes Gericht bzw. Basisrezept in Supabase speichern; newDish / newBasis: neu anlegen;
- * preview: Formular ohne Speicherziel – „Speichern“ führt nur weiter.
- */
+/** dish / basis: vorhandenes Gericht bzw. Basisrezept in Supabase speichern; newDish / newBasis: neu anlegen */
 export type EditorSave =
   | { mode: 'dish'; key: string; href: string }
   | { mode: 'newDish'; href: string }
   | { mode: 'basis'; id: string; href: string }
-  | { mode: 'newBasis'; href: string }
-  | { mode: 'preview'; href: string };
+  | { mode: 'newBasis'; href: string };
 
 interface RecipeEditorProps {
   version: number | null;
@@ -88,7 +84,6 @@ export function RecipeEditor({ kind, initial, ingredientsTitle, ingredientsHint,
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const real = save.mode !== 'preview';
   const isNew = save.mode === 'newDish' || save.mode === 'newBasis';
   const basisSave = save.mode === 'basis' || save.mode === 'newBasis';
   // Gramm und Milliliter werden getrennt summiert, nicht ineinander umgerechnet.
@@ -107,18 +102,16 @@ export function RecipeEditor({ kind, initial, ingredientsTitle, ingredientsHint,
   const cookedValid = cooked.trim() === '' || (cookedValue !== undefined && cookedValue > 0 && cookedValue <= 1_000_000);
   const complete = basisSave
     ? quantitiesComplete && cookedValid && (save.mode !== 'newBasis' || (name.trim() !== '' && ingredients.length > 0))
-    : real
-      ? quantitiesComplete && details.success && (save.mode !== 'newDish' || (name.trim() !== '' && quantities.length > 0
-        && (price.trim() === '' || (priceValue !== undefined && priceValue >= 0))))
-      : ingredients.length > 0 && quantitiesComplete && cookedValue !== undefined && cookedValue > 0;
+    // Gespeichert werden Zutaten, Mengen und Details (bei neuen Gerichten auch Name und Preis)
+    : quantitiesComplete && details.success && (save.mode !== 'newDish' || (name.trim() !== '' && quantities.length > 0
+      && (price.trim() === '' || (priceValue !== undefined && priceValue >= 0))));
   const hint = isNew
     ? 'Bitte Namen, mindestens eine Zutat und alle Mengen eintragen'
     : basisSave ? 'Bitte alle Mengen und ein gekochtes Gewicht größer als 0 eintragen'
-      : real ? 'Bitte Mengen, Kategorie, Zubereitungszeit und Endgewicht prüfen' : 'Bitte alle Mengen und das gekochte Endgewicht eintragen';
+      : 'Bitte Mengen, Kategorie, Zubereitungszeit und Endgewicht prüfen';
 
   async function submit() {
     if (saving || !complete) return;
-    if (save.mode === 'preview') { router.push(save.href); return; }
     if (loadedVersion === null) { setError('Die Daten konnten nicht vollständig geladen werden. Bitte lade die Seite neu.'); return; }
     setSaving(true);
     setError(null);
@@ -148,10 +141,6 @@ export function RecipeEditor({ kind, initial, ingredientsTitle, ingredientsHint,
 
   return (
     <>
-      {save.mode === 'preview' && (
-        <p className={ui.notice}>Basen gibt es noch nicht in der Datenbank. Eingaben werden noch nicht gespeichert.</p>
-      )}
-
       <div className={styles.layout}>
         <div className={styles.mainColumn}>
           {isNew && (
@@ -177,8 +166,8 @@ export function RecipeEditor({ kind, initial, ingredientsTitle, ingredientsHint,
               <div className={styles.dishFields}>
                 <label className={styles.labeled}>
                   <span>Portionsgröße</span>
-                  <span className={`${ui.field} ${weighing && !real ? ui.fieldHighlight : ''}`}>
-                    <input inputMode="decimal" value={portionSize} disabled={real} onChange={event => setPortionSize(event.target.value)} />
+                  <span className={ui.field}>
+                    <input inputMode="decimal" value={portionSize} disabled onChange={event => setPortionSize(event.target.value)} />
                     <span className={ui.fieldUnit}>{initial.portionUnit ?? 'Portion'}</span>
                   </span>
                 </label>
@@ -211,17 +200,15 @@ export function RecipeEditor({ kind, initial, ingredientsTitle, ingredientsHint,
                 <label className={styles.labeled}>
                   <span>Zubereitungszeit</span>
                   <span className={ui.field}>
-                    <input inputMode="numeric" value={prep} aria-describedby={real ? 'dish-details-note' : undefined} onChange={event => setPrep(event.target.value)} />
+                    <input inputMode="numeric" value={prep} aria-describedby="dish-details-note" onChange={event => setPrep(event.target.value)} />
                     <span className={ui.fieldUnit}>Min.</span>
                   </span>
                 </label>
               </div>
-              {real && (
-                <p id="dish-details-note" className={styles.fieldsNote}>
-                  Mengen gelten für 1 Portion. Kategorie, Zubereitungszeit und Endgewicht sind optional.
-                  Zubereitungszeit: ganze Minuten von 1 bis 1440.
-                </p>
-              )}
+              <p id="dish-details-note" className={styles.fieldsNote}>
+                Mengen gelten für 1 Portion. Kategorie, Zubereitungszeit und Endgewicht sind optional.
+                Zubereitungszeit: ganze Minuten von 1 bis 1440.
+              </p>
             </section>
           )}
         </div>
@@ -252,7 +239,7 @@ export function RecipeEditor({ kind, initial, ingredientsTitle, ingredientsHint,
             </p>
             <p className={styles.smallLabel}>Gekochtes Endgewicht</p>
             <div className={styles.cookedRow}>
-              <label className={`${ui.field} ${weighing && !real ? ui.fieldHighlight : ''} ${styles.quantity}`}>
+              <label className={`${ui.field} ${styles.quantity}`}>
                 <span className={ui.fieldLabel}>Menge</span>
                 <input
                   type="number"
@@ -284,14 +271,14 @@ export function RecipeEditor({ kind, initial, ingredientsTitle, ingredientsHint,
                 <strong>{number.format(Math.max(loss, 0))} %</strong>
               </div>
             )}
-            {real && !basisSave && <p className={styles.fieldsNote}>Gewicht einer fertigen Portion in g, größer als 0 (max. 1.000.000). Optional; die Nährwerte pro Portion werden aus den Zutaten berechnet.</p>}
+            {!basisSave && <p className={styles.fieldsNote}>Gewicht einer fertigen Portion in g, größer als 0 (max. 1.000.000). Optional; die Nährwerte pro Portion werden aus den Zutaten berechnet.</p>}
             {basisSave && <p className={styles.fieldsNote}>Gesamtgewicht der fertigen Basis. Ohne dieses Gewicht bleiben die Nährwerte offen.</p>}
           </section>
         </div>
       </div>
 
-      {real && !basisSave && !details.success && <p className={ui.errorNotice} role="alert">Bitte prüfe die Kategorie, die Zubereitungszeit (1–1440 ganze Minuten) und das Endgewicht (größer als 0, maximal 1.000.000 g). Leere Felder sind erlaubt.</p>}
-      {real && loadedVersion === null && <p className={ui.errorNotice} role="alert">Die Daten konnten nicht vollständig geladen werden. Bitte lade die Seite neu, bevor du Änderungen vornimmst.</p>}
+      {!basisSave && !details.success && <p className={ui.errorNotice} role="alert">Bitte prüfe die Kategorie, die Zubereitungszeit (1–1440 ganze Minuten) und das Endgewicht (größer als 0, maximal 1.000.000 g). Leere Felder sind erlaubt.</p>}
+      {loadedVersion === null && <p className={ui.errorNotice} role="alert">Die Daten konnten nicht vollständig geladen werden. Bitte lade die Seite neu, bevor du Änderungen vornimmst.</p>}
       {error && <p className={ui.errorNotice} role="alert">{error}</p>}
 
       <div className={styles.footer}>
@@ -301,7 +288,7 @@ export function RecipeEditor({ kind, initial, ingredientsTitle, ingredientsHint,
         <button
           className={`${ui.primaryButton} ${ui.large}`}
           type="button"
-          disabled={!complete || saving || (real && loadedVersion === null)}
+          disabled={!complete || saving || loadedVersion === null}
           title={complete ? undefined : hint}
           onClick={() => void submit()}
         >

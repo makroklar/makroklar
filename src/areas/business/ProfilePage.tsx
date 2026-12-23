@@ -2,7 +2,9 @@ import { ArrowRight } from 'lucide-react';
 import { PageHeader } from './components/dashboard/PageHeader';
 import { LogoutButton } from './components/auth/LogoutButton';
 import { createClient } from '@/shared/supabase/server';
-import { getRestaurantData } from './data/restaurantData';
+import { RestaurantDetailsForm } from './components/profile/RestaurantDetailsForm';
+import { getRestaurantData, readRestaurantProfile } from './data/restaurantData';
+import { formatAddress } from './data/restaurantProfile';
 import ui from './components/dashboard/Dashboard.module.css';
 import styles from './ProfilePage.module.css';
 
@@ -32,10 +34,11 @@ function SettingsList({ rows }: { rows: SettingRow[] }) {
   );
 }
 
-// Profil & Einstellungen: Anzeige der gespeicherten Daten, Bearbeiten folgt später
+// Profil & Einstellungen: gespeicherte Daten; Anschrift und Website lassen sich bearbeiten
 export async function ProfilePage() {
-  const [{ restaurantName, importedCount, foods }, user] = await Promise.all([
+  const [{ restaurantName, importedCount, foods }, { profile, error: profileError }, user] = await Promise.all([
     getRestaurantData(),
+    readRestaurantProfile(),
     createClient().then(client => client.auth.getUser()).then(result => result.data.user).catch(() => null),
   ]);
 
@@ -53,12 +56,13 @@ export async function ProfilePage() {
             <h2 id="restaurant-title" className={ui.cardTitle}>Restaurantdaten</h2>
             <SettingsList rows={[
               { title: restaurantName, detail: 'Name aus deiner Registrierung' },
-              { title: 'Adresse und Website', detail: 'Noch nicht hinterlegt', badge: 'soon' },
+              { title: 'Adresse', detail: (profile && formatAddress(profile)) ?? 'Noch nicht hinterlegt' },
+              { title: 'Website', detail: profile?.website ?? 'Noch nicht hinterlegt' },
               { title: 'Standardsprache', detail: 'Deutsch' },
             ]} />
-            <button className={`${ui.secondaryButton} ${ui.small} ${styles.action}`} type="button" disabled title="Folgt bald">
-              Restaurantdaten bearbeiten
-            </button>
+            {profile
+              ? <RestaurantDetailsForm profile={profile} />
+              : <p className={ui.errorNotice} role="status">{profileError ?? 'Deine Restaurantdaten konnten nicht geladen werden.'}</p>}
           </section>
 
           <section className={`${ui.card} ${ui.cardBordered}`} aria-labelledby="team-title">

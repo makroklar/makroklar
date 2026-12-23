@@ -1,0 +1,34 @@
+.action {
+  margin-top: var(--space-4);
+}
+
+.form {
+  display: grid;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+}
+
+.labeled {
+  display: grid;
+  min-width: 0;
+  gap: var(--space-1);
+  font-size: 12px;
+  font-weight: var(--font-weight-semibold);
+}
+
+.labeled > span:first-child {
+  color: var(--color-text-strong);
+}
+
+/* PLZ schmal, Ort breit */
+.place {
+  display: grid;
+  grid-template-columns: minmax(90px, 1fr) 3fr;
+  gap: var(--space-3);
+}
+
+.buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}

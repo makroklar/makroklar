@@ -18,7 +18,6 @@ export function AddItemPage() {
           <Link className={styles.option} href="/business/neu/basis">
             <strong>Neue Basis</strong>
             <span>Grundkomponenten für deine Gerichte (z. B. Soßen oder Teige)</span>
-            <em className={styles.soon}>Wird noch nicht gespeichert</em>
           </Link>
         </li>
         <li>
