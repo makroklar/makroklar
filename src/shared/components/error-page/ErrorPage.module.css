@@ -11,6 +11,8 @@
   padding: 96px max(clamp(16px, 6vw, 112px), calc((100% - 1440px) / 2 + 112px)) 56px;
   background: var(--color-background);
   color: var(--color-text);
+  /* fest gesetzt, damit die Seite unter /business (dort Poppins) genauso aussieht */
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 }
 
 .logo {
