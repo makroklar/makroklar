@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, type ReactNode } from 'react';
 import Image from 'next/image';
+import { LANDING_HOME, type ErrorPageHome } from './home';
 import styles from './ErrorPage.module.css';
 
 // Startwinkel: so steht die Nadel im Logo (helle Spitze nach rechts oben)
@@ -60,16 +61,18 @@ type Props = {
   lead: string;
   /** Fehler-ID aus Next.js; findet den Fehler in den Server-Logs wieder, verrät nichts Internes */
   digest?: string;
+  /** Ziel des Logos, z. B. das Dashboard; Standard ist die Startseite */
+  home?: ErrorPageHome;
   /** Buttons/Links unter dem Text, siehe ErrorActions */
   children: ReactNode;
 };
 
 // Gemeinsame Fehlerseite (404, 500, …) im Stil der Startseite. Nutzt bewusst nur <a>,
 // weil sie auch in global-error.tsx ohne Router-Kontext laufen muss.
-export function ErrorPage({ code, title, lead, digest, children }: Props) {
+export function ErrorPage({ code, title, lead, digest, home = LANDING_HOME, children }: Props) {
   return (
     <main className={styles.page} data-area="landing">
-      <a href="/" aria-label="makroklar – zur Startseite" className={styles.logo}>
+      <a href={home.href} aria-label={`makroklar – ${home.label}`} className={styles.logo}>
         <Image src="/images/logo.png" alt="" width={188} height={33} priority />
       </a>
 

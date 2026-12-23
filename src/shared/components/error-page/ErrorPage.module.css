@@ -1,6 +1,8 @@
 /* Maße und Typografie wie der Hero der Startseite */
 .page {
   position: relative;
+  /* volle Breite auch im Flex-Layout von /business */
+  width: 100%;
   min-height: 100vh;
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);

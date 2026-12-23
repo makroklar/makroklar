@@ -10,11 +10,11 @@ import '@fontsource/poppins/900.css';
 import { ServerErrorPage } from '@/shared/components/error-page/ServerErrorPage';
 
 // Letzter Fallback, wenn sogar das Wurzel-Layout abstürzt – ersetzt es und braucht daher eigenes html/body
-export default function GlobalError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
+export default function GlobalError({ error, retry }: { error: Error & { digest?: string }; retry: () => void }) {
   return (
     <html lang="de">
       <body>
-        <ServerErrorPage digest={error.digest} reset={reset} />
+        <ServerErrorPage digest={error.digest} retry={retry} />
       </body>
     </html>
   );
