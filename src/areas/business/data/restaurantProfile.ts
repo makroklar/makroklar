@@ -17,9 +17,10 @@ export const restaurantProfileInput = z.object({
   postalCode: optional(10).refine(value => value === null || /^[0-9A-Za-z][0-9A-Za-z -]{1,8}[0-9A-Za-z]$/.test(value),
     'Bitte gib eine gültige Postleitzahl ein.'),
   city: optional(100),
-  // „example.de“ wird zu „https://example.de“; nur http(s), ohne Leerzeichen
+  // „example.de“ wird zu „https://example.de“; nur http(s) in Kleinbuchstaben (Datenbankregel), ohne Leerzeichen
   website: optional(300)
-    .transform(value => value === null || /^https?:\/\//i.test(value) ? value : `https://${value}`)
+    .transform(value => value === null ? null
+      : /^https?:\/\//i.test(value) ? value.replace(/^https?/i, scheme => scheme.toLowerCase()) : `https://${value}`)
     .refine(value => value === null || (value.length <= 300 && /^https?:\/\/[^\s]+\.[^\s]+$/i.test(value)),
       'Bitte gib eine gültige Website ein, z. B. www.mein-restaurant.de.'),
 });

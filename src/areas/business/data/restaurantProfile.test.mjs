@@ -15,6 +15,8 @@ test('Eingaben werden getrimmt und die Website bekommt https://', () => {
 
 test('vorhandenes http(s) bleibt erhalten', () => {
   assert.equal(parse({ website: 'http://example.de/karte' }).data.website, 'http://example.de/karte');
+  // Die Datenbank erlaubt das Schema nur in Kleinbuchstaben; der Pfad bleibt unverändert
+  assert.equal(parse({ website: 'HTTPS://example.de/Karte' }).data.website, 'https://example.de/Karte');
 });
 
 test('ungültige Website und Postleitzahl werden abgelehnt', () => {
