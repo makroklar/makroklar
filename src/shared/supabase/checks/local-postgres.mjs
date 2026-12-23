@@ -46,6 +46,12 @@ try {
     $$;
     grant usage on schema auth to anon,authenticated,service_role;
     grant execute on function auth.uid() to anon,authenticated,service_role;
+    -- Minimal table for the photo-bucket migration; this does not emulate Storage or its API.
+    create schema storage;
+    create table storage.buckets (
+      id text primary key, name text not null, public boolean not null default false,
+      file_size_limit bigint, allowed_mime_types text[]
+    );
   `);
   for (const name of (await readdir(resolve(root, 'migrations'))).filter(name => name.endsWith('.sql')).sort()) {
     current = `migration ${name}`;
