@@ -190,6 +190,13 @@
   margin-block: var(--space-5);
 }
 
+.confirmationNotice {
+  margin: var(--space-5) 0;
+  color: var(--color-primary);
+  font-size: var(--font-size-sm);
+  text-align: center;
+}
+
 .fieldError,
 .formError {
   color: var(--color-danger);

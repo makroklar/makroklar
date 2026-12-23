@@ -11,7 +11,7 @@ export type Database = {
   // Allows to automatically instantiate createClient with right options
   // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
   __InternalSupabase: {
-    PostgrestVersion: "14.18"
+    PostgrestVersion: "17.1"
   }
   public: {
     Tables: {
@@ -23,6 +23,7 @@ export type Database = {
           restaurant_id: string
           unit: string
         }
+        ComputedFields: never
         Insert: {
           basis_recipe_id: string
           ingredient_id: string
@@ -64,6 +65,7 @@ export type Database = {
           output_unit: string
           restaurant_id: string
         }
+        ComputedFields: never
         Insert: {
           client_id?: string
           created_at?: string
@@ -103,6 +105,7 @@ export type Database = {
           value: number | null
           value_kind: string
         }
+        ComputedFields: never
         Insert: {
           bls_code: string
           dataset_id: string
@@ -149,6 +152,7 @@ export type Database = {
           notes: string | null
           source_row: number
         }
+        ComputedFields: never
         Insert: {
           bls_code: string
           dataset_id: string
@@ -183,6 +187,7 @@ export type Database = {
           restaurant_id: string
           unit: string
         }
+        ComputedFields: never
         Insert: {
           basis_recipe_id: string
           dish_id: string
@@ -221,18 +226,19 @@ export type Database = {
           created_at: string
           currency: string
           dish_id: string
-          prices: Json
+          prices: NonNullable<Json>
           restaurant_id: string
           selected_price_index: number
           sku: string
         }
+        ComputedFields: never
         Insert: {
           accounting_group_name?: string | null
           accounting_group_source_id?: string | null
           created_at?: string
           currency?: string
           dish_id: string
-          prices: Json
+          prices: NonNullable<Json>
           restaurant_id: string
           selected_price_index: number
           sku: string
@@ -243,7 +249,7 @@ export type Database = {
           created_at?: string
           currency?: string
           dish_id?: string
-          prices?: Json
+          prices?: NonNullable<Json>
           restaurant_id?: string
           selected_price_index?: number
           sku?: string
@@ -266,6 +272,7 @@ export type Database = {
           quantity_ml: number | null
           restaurant_id: string
         }
+        ComputedFields: never
         Insert: {
           dish_id: string
           ingredient_id: string
@@ -308,6 +315,7 @@ export type Database = {
           cooked_weight_g: number | null
           created_at: string
           id: string
+          lmiv_revision: number
           manual_price: number | null
           name: string
           prep_minutes: number | null
@@ -320,6 +328,7 @@ export type Database = {
           source: string | null
           source_id: string | null
         }
+        ComputedFields: never
         Insert: {
           additives?: string[]
           allergens?: string[]
@@ -330,6 +339,7 @@ export type Database = {
           cooked_weight_g?: number | null
           created_at?: string
           id?: string
+          lmiv_revision?: number
           manual_price?: number | null
           name: string
           prep_minutes?: number | null
@@ -352,6 +362,7 @@ export type Database = {
           cooked_weight_g?: number | null
           created_at?: string
           id?: string
+          lmiv_revision?: number
           manual_price?: number | null
           name?: string
           prep_minutes?: number | null
@@ -387,6 +398,7 @@ export type Database = {
           sort_index: number
           unit: string
         }
+        ComputedFields: never
         Insert: {
           code: string
           dataset_id: string
@@ -426,7 +438,7 @@ export type Database = {
           basis_quantity: number
           basis_unit: string
           content_sha256: string
-          file_manifest: Json
+          file_manifest: NonNullable<Json>
           food_count: number
           id: string
           imported_at: string
@@ -437,11 +449,12 @@ export type Database = {
           source_url: string
           source_version: string
         }
+        ComputedFields: never
         Insert: {
           basis_quantity?: number
           basis_unit?: string
           content_sha256: string
-          file_manifest: Json
+          file_manifest: NonNullable<Json>
           food_count: number
           id?: string
           imported_at?: string
@@ -456,7 +469,7 @@ export type Database = {
           basis_quantity?: number
           basis_unit?: string
           content_sha256?: string
-          file_manifest?: Json
+          file_manifest?: NonNullable<Json>
           food_count?: number
           id?: string
           imported_at?: string
@@ -475,6 +488,7 @@ export type Database = {
           id: string
           username: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id: string
@@ -501,6 +515,7 @@ export type Database = {
           source_data: Json | null
           source_kind: string
         }
+        ComputedFields: never
         Insert: {
           bls_code?: string | null
           client_key?: string | null
@@ -551,6 +566,7 @@ export type Database = {
           role: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           restaurant_id: string
@@ -578,15 +594,16 @@ export type Database = {
           payload_hash: string
           request_id: string
           restaurant_id: string
-          summary: Json
+          summary: NonNullable<Json>
           updated_at: string
           version: number
         }
+        ComputedFields: never
         Insert: {
           payload_hash: string
           request_id: string
           restaurant_id: string
-          summary: Json
+          summary: NonNullable<Json>
           updated_at?: string
           version: number
         }
@@ -594,7 +611,7 @@ export type Database = {
           payload_hash?: string
           request_id?: string
           restaurant_id?: string
-          summary?: Json
+          summary?: NonNullable<Json>
           updated_at?: string
           version?: number
         }
@@ -618,6 +635,7 @@ export type Database = {
           street: string | null
           website: string | null
         }
+        ComputedFields: never
         Insert: {
           city?: string | null
           created_at?: string
@@ -643,8 +661,19 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      complete_restaurant_registration: { Args: never; Returns: string }
+      complete_restaurant_registration: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
       create_restaurant: { Args: { restaurant_name: string }; Returns: string }
+      delete_restaurant_dish: {
+        Args: {
+          base_version: number
+          target_dish_id: string
+          target_restaurant_id: string
+        }
+        Returns: number
+      }
       get_basis_recipe_nutrition: {
         Args: { target_basis_recipe_id: string }
         Returns: {
@@ -699,6 +728,16 @@ export type Database = {
         Args: { target_dish_id: string }
         Returns: undefined
       }
+      save_dashboard_dish: {
+        Args: {
+          base_version: number
+          dish_details: Json
+          payload: Json
+          request_id: string
+          target_restaurant_id: string
+        }
+        Returns: Json
+      }
       save_dish_allergens: {
         Args: {
           additive_codes: string[]
@@ -716,6 +755,28 @@ export type Database = {
           target_dish_id: string
         }
         Returns: undefined
+      }
+      save_dish_lmiv: {
+        Args: {
+          additive_codes: string[]
+          allergen_codes: string[]
+          base_version: number
+          operation: string
+          target_dish_id: string
+          target_restaurant_id: string
+        }
+        Returns: number
+      }
+      save_dish_lmiv_v2: {
+        Args: {
+          additive_codes: string[]
+          allergen_codes: string[]
+          base_revision: number
+          operation: string
+          target_dish_id: string
+          target_restaurant_id: string
+        }
+        Returns: number
       }
       save_restaurant_onboarding: {
         Args: {

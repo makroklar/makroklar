@@ -3,10 +3,11 @@ import { Plus } from 'lucide-react';
 import { PageHeader } from './components/dashboard/PageHeader';
 import { RecipeLibrary } from './components/menu/RecipeLibrary';
 import { getRestaurantData } from './data/restaurantData';
+import { RetryNotice } from './components/dashboard/RetryNotice';
 import ui from './components/dashboard/Dashboard.module.css';
 
 export async function RecipeLibraryPage() {
-  const { dishes, bases } = await getRestaurantData();
+  const { dishes, bases, error, statusError, version } = await getRestaurantData();
 
   return (
     <div className={ui.page}>
@@ -19,7 +20,8 @@ export async function RecipeLibraryPage() {
           </Link>
         )}
       />
-      <RecipeLibrary recipes={[...dishes, ...bases]} />
+      {(error || statusError) && <RetryNotice message={error ?? statusError!} />}
+      <RecipeLibrary recipes={[...dishes, ...bases]} version={error || statusError ? null : version} />
     </div>
   );
 }

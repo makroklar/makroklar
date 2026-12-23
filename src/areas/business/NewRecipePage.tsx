@@ -7,7 +7,7 @@ import ui from './components/dashboard/Dashboard.module.css';
 // „Neues Gericht erstellen“ / „Neue Basis hinzufügen“ – erreichbar über „Hinzufügen“
 export async function NewRecipePage({ kind }: { kind: RecipeKind }) {
   const dish = kind === 'dish';
-  const { foods, bases } = await getRestaurantData();
+  const { foods, bases, version } = await getRestaurantData();
 
   return (
     <div className={ui.page}>
@@ -17,6 +17,8 @@ export async function NewRecipePage({ kind }: { kind: RecipeKind }) {
         subtitle={dish ? 'Zutaten und Mengen für eine Portion eintragen.' : 'Zutaten und gekochtes Ergebnis abwiegen.'}
       />
       <RecipeEditor
+        key={kind}
+        version={version}
         kind={kind}
         initial={{
           ingredients: [],

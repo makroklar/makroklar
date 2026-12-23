@@ -1,4 +1,4 @@
--- Run as postgres on a disposable database after 20261208000200.
+-- Run as postgres on a disposable database after 20261223000100.
 -- Synthetic fixtures only. Checks that owners can edit address and website of their own restaurant only.
 begin;
 insert into auth.users(id,email) values

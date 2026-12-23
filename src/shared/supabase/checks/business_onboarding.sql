@@ -74,7 +74,7 @@ begin
  begin
   perform public.save_restaurant_onboarding(rest,payload,0,'f7110000-0000-4000-8000-000000000091');
   raise exception 'Stale version unexpectedly accepted';
- exception when serialization_failure then null; end;
+ exception when sqlstate 'PT409' then null; end;
  begin
   perform public.save_restaurant_onboarding('f7110000-0000-4000-8000-000000000011',payload,0,req);
   raise exception 'Cross-restaurant write unexpectedly accepted';
